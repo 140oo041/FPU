@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FPU-130 — Design Specification (Rev 0.5)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --ink:#14181F;
+    --paper:#FAFBFC;
+    --panel:#FFFFFF;
+    --teal:#0E7490;      /* datapath */
+    --teal-soft:#CFF0F4;
+    --amber:#C2410C;     /* frames / accent (echoes source diagrams) */
+    --amber-soft:#FBE6D8;
+    --slate:#334155;     /* control */
+    --slate-soft:#E4E8EE;
+    --line:#E2E6EB;
+    --line-strong:#C7CDD6;
+    --muted:#64748B;
+    --grid:#EEF1F4;
+    --good:#15803D;
+    --warn:#B45309;
+    --bad:#B91C1C;
+    --mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+    --disp:'Space Grotesk','Inter',system-ui,sans-serif;
+    --body:'Inter',system-ui,-apple-system,sans-serif;
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:var(--body);font-size:16px;line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 28px 120px}
+
+  /* ---------- masthead ---------- */
+  .mast{
+    border-bottom:2px solid var(--ink);
+    padding:46px 0 22px;margin-bottom:8px;
+  }
+  .mast .eyebrow{
+    font-family:var(--mono);font-size:12px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--amber);font-weight:600;
+  }
+  .mast h1{
+    font-family:var(--disp);font-weight:700;letter-spacing:-.02em;
+    font-size:clamp(34px,6vw,58px);line-height:1.02;margin:.18em 0 .12em;
+  }
+  .mast h1 .dim{color:var(--muted)}
+  .mast .sub{font-size:18px;color:var(--slate);max-width:60ch;margin:0}
+  .metarow{
+    display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:22px;
+    font-family:var(--mono);font-size:12px;
+  }
+  .chip{
+    border:1px solid var(--line-strong);border-radius:2px;padding:5px 10px;
+    background:var(--panel);color:var(--slate);
+  }
+  .chip b{color:var(--ink);font-weight:600}
+  .chip.amber{border-color:var(--amber);color:var(--amber);background:var(--amber-soft)}
+
+  /* ---------- structural ---------- */
+  section{padding-top:54px;scroll-margin-top:20px}
+  .secnum{
+    font-family:var(--mono);font-size:13px;color:var(--amber);font-weight:600;
+    letter-spacing:.12em;
+  }
+  h2{
+    font-family:var(--disp);font-weight:600;letter-spacing:-.015em;
+    font-size:clamp(24px,3.6vw,34px);margin:.12em 0 .5em;line-height:1.08;
+    border-bottom:1px solid var(--line);padding-bottom:.34em;
+  }
+  h3{
+    font-family:var(--disp);font-weight:600;font-size:20px;
+    margin:1.8em 0 .5em;letter-spacing:-.01em;
+  }
+  h4{
+    font-family:var(--mono);font-size:13px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--muted);margin:1.5em 0 .4em;font-weight:600;
+  }
+  p{margin:.7em 0}
+  a{color:var(--teal)}
+  ul,ol{margin:.6em 0;padding-left:1.3em}
+  li{margin:.32em 0}
+  strong{font-weight:600}
+  code,.k{
+    font-family:var(--mono);font-size:.9em;background:var(--slate-soft);
+    padding:.08em .4em;border-radius:3px;color:var(--slate);
+  }
+  .lead{font-size:18px;color:var(--slate)}
+
+  /* ---------- TOC ---------- */
+  .toc{
+    background:var(--panel);border:1px solid var(--line);border-radius:6px;
+    padding:22px 26px;margin-top:30px;
+    column-count:2;column-gap:40px;
+  }
+  @media(max-width:640px){.toc{column-count:1}}
+  .toc a{
+    display:block;text-decoration:none;color:var(--slate);
+    font-size:14.5px;padding:5px 0;border-bottom:1px dotted var(--line);
+    break-inside:avoid;
+  }
+  .toc a:hover{color:var(--amber)}
+  .toc a .n{font-family:var(--mono);color:var(--amber);margin-right:10px;font-size:12px}
+
+  /* ---------- callouts ---------- */
+  .note{
+    border-left:3px solid var(--line-strong);background:var(--panel);
+    padding:14px 18px;margin:18px 0;border-radius:0 6px 6px 0;font-size:15px;
+  }
+  .note .tag{
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    font-weight:600;display:block;margin-bottom:4px;
+  }
+  .note.decision{border-left-color:var(--amber);background:var(--amber-soft)}
+  .note.decision .tag{color:var(--amber)}
+  .note.fix{border-left-color:var(--teal);background:var(--teal-soft)}
+  .note.fix .tag{color:var(--teal)}
+  .note.open{border-left-color:var(--warn);background:#FDF6EC}
+  .note.open .tag{color:var(--warn)}
+
+  /* ---------- figures ---------- */
+  figure{margin:26px 0;}
+  .fig-frame{
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:22px;overflow-x:auto;
+  }
+  figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
+  figcaption{
+    font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-top:12px;
+    text-align:center;letter-spacing:.02em;
+  }
+  figcaption b{color:var(--amber);font-weight:600}
+
+  /* ---------- tables ---------- */
+  .tbl{width:100%;border-collapse:collapse;margin:20px 0;font-size:14.5px}
+  .tbl th,.tbl td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  .tbl th{
+    background:var(--slate);color:#fff;font-family:var(--mono);font-weight:500;
+    font-size:12.5px;letter-spacing:.03em;
+  }
+  .tbl tr:nth-child(even) td{background:#FAFBFC}
+  .tbl td.m,.tbl th.m{font-family:var(--mono)}
+  .tbl .grp td{background:var(--slate-soft);font-weight:600;font-family:var(--mono);font-size:12.5px}
+  .tag-op{font-family:var(--mono);font-weight:600;color:var(--teal)}
+
+  /* small kv grid */
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:20px 0}
+  .kv div{background:var(--panel);padding:12px 16px}
+  .kv .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .kv .val{font-family:var(--disp);font-size:19px;font-weight:600;margin-top:2px}
+  .kv .val small{font-size:13px;color:var(--muted);font-weight:400}
+
+  hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+  .footer{margin-top:80px;padding-top:24px;border-top:2px solid var(--ink);font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+  /* ---------- interactive transaction lab ---------- */
+  .lab-shell{
+    --lab-bg:#0B1118;--lab-panel:#111B26;--lab-line:#263746;
+    --lab-text:#F8FAFC;--lab-muted:#B8C6D1;--lab-teal:#22D3EE;--lab-amber:#FB923C;
+    margin:26px 0 12px;background:var(--lab-bg);color:var(--lab-text);
+    border-radius:16px;overflow:hidden;
+  }
+  .lab-head{padding:22px 24px 0;border-bottom:1px solid var(--lab-line)}
+  .lab-title-row{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:18px}
+  .lab-title-row h3{color:var(--lab-text);margin:0;font-size:22px}
+  .lab-title-row p{color:var(--lab-muted);font-size:14px;max-width:48ch;margin:0}
+  .view-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin}
+  .view-tab{
+    appearance:none;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--lab-muted);
+    min-height:44px;padding:12px 16px 10px;font:600 12px/1.2 var(--mono);letter-spacing:.04em;white-space:nowrap;cursor:pointer;
+  }
+  .view-tab:hover{color:var(--lab-text)}
+  .view-tab[aria-selected="true"]{color:var(--lab-text);border-bottom-color:var(--lab-amber)}
+  .view-tab:focus-visible,.lab-button:focus-visible,.stage-step:focus-visible,.module-button:focus-visible,.fsm-state:focus-visible,.gate-mode-button:focus-visible,.logic-stage:focus-visible{
+    outline:3px solid #FDE68A;outline-offset:2px;
+  }
+  .lab-view{padding:24px;min-height:560px}
+  .lab-view[hidden]{display:none}
+  .lab-view-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:20px}
+  .lab-view-head h4{color:var(--lab-text);font:600 19px/1.25 var(--disp);letter-spacing:0;text-transform:none;margin:0 0 5px}
+  .lab-view-head p{color:var(--lab-muted);font-size:14px;max-width:64ch;margin:0}
+  .lab-meta{font:500 11px/1.4 var(--mono);color:var(--lab-teal);white-space:nowrap}
+  .lab-button{
+    appearance:none;border:1px solid #3B5060;background:#152331;color:var(--lab-text);border-radius:7px;
+    min-height:44px;padding:8px 12px;font:600 12px/1 var(--mono);cursor:pointer;
+  }
+  .lab-button:hover{background:#1B3041;border-color:#597184}
+  .lab-button[disabled]{opacity:.45;cursor:not-allowed}
+  .lab-button.primary{background:var(--lab-amber);border-color:var(--lab-amber);color:#1F130D}
+  .lab-button.primary:hover{background:#FDBA74}
+  .lab-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0}
+
+  /* gate view */
+  .gate-layout{display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;align-items:start}
+  .module-list{display:flex;flex-direction:column;gap:6px}
+  .module-button{
+    appearance:none;text-align:left;border:1px solid transparent;background:transparent;color:var(--lab-muted);border-radius:9px;
+    padding:12px;cursor:pointer;font:500 13px/1.25 var(--body);
+  }
+  .module-button span{display:block;color:#7F93A3;font:11px/1.5 var(--mono);margin-top:4px}
+  .module-button:hover{background:#101B25;color:var(--lab-text)}
+  .module-button[aria-pressed="true"]{background:#172634;border-color:#3A5265;color:var(--lab-text)}
+  .module-button[aria-pressed="true"] span{color:var(--lab-teal)}
+  .gate-workbench{min-width:0;border:1px solid #263B4A;border-radius:12px;overflow:hidden;background:#0E1822}
+  .gate-modebar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 12px;border-bottom:1px solid var(--lab-line)}
+  .gate-mode-switch{display:inline-flex;gap:3px;padding:3px;background:#09131C;border-radius:8px}
+  .gate-mode-button{
+    appearance:none;border:0;background:transparent;color:var(--lab-muted);border-radius:6px;min-height:36px;padding:8px 11px;
+    font:600 11px/1 var(--mono);cursor:pointer;
+  }
+  .gate-mode-button:hover{color:var(--lab-text)}
+  .gate-mode-button[aria-pressed="true"]{background:#203140;color:var(--lab-text)}
+  .gate-source{font:11px/1.4 var(--mono);color:#8298A9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+  .gate-guided{padding:22px}
+  .gate-guide-head{display:flex;justify-content:space-between;align-items:flex-start;gap:22px;margin-bottom:22px}
+  .gate-guide-copy h5{color:var(--lab-text);font:600 18px/1.25 var(--disp);margin:0 0 6px}
+  .gate-guide-copy p{color:var(--lab-muted);font-size:13px;max-width:64ch;margin:0}
+  .gate-facts{display:flex;gap:14px;margin:0;white-space:nowrap}
+  .gate-facts div{padding-left:14px;border-left:1px solid #314655}
+  .gate-facts dt{color:#7F93A3;font:10px/1.3 var(--mono);text-transform:uppercase}
+  .gate-facts dd{color:var(--lab-teal);font:600 13px/1.4 var(--mono);margin:2px 0 0}
+  .logic-flow{display:grid;grid-template-columns:repeat(var(--stage-count),minmax(0,1fr));gap:18px;align-items:stretch;margin:0 0 18px}
+  .logic-stage{
+    appearance:none;position:relative;min-width:0;min-height:126px;border:1px solid #395165;background:#13212D;color:var(--lab-text);
+    border-radius:10px;padding:14px;text-align:left;cursor:pointer;
+  }
+  .logic-stage:not(:last-child)::after{
+    content:"";position:absolute;z-index:0;top:50%;left:calc(100% + 1px);width:18px;height:1px;background:var(--lab-teal);
+  }
+  .logic-stage:not(:last-child)::before{
+    content:"";position:absolute;z-index:1;top:calc(50% - 4px);left:calc(100% + 13px);width:7px;height:7px;
+    border-top:1px solid var(--lab-teal);border-right:1px solid var(--lab-teal);transform:rotate(45deg);
+  }
+  .logic-stage:hover{border-color:#6B8496;background:#172938}
+  .logic-stage[aria-current="step"]{border-color:var(--lab-amber);background:#342116}
+  .logic-stage.is-external{border-style:dashed;border-color:#64748B}
+  .logic-stage.is-external[aria-current="step"]{border-color:var(--lab-amber)}
+  .logic-stage-index{display:block;color:var(--lab-amber);font:600 10px/1 var(--mono);margin-bottom:14px}
+  .logic-stage strong{display:block;font:600 14px/1.25 var(--disp);margin-bottom:7px}
+  .logic-stage small{display:block;color:#8FA3B2;font:11px/1.45 var(--mono)}
+  .logic-stage[aria-current="step"] small{color:#D6C1B4}
+  .logic-detail{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(210px,.75fr);gap:22px;padding:16px 0 2px;border-top:1px solid var(--lab-line)}
+  .logic-detail h6{color:var(--lab-text);font:600 16px/1.25 var(--disp);margin:0 0 5px}
+  .logic-detail p{color:var(--lab-muted);font-size:13px;margin:0}
+  .logic-signals{margin:0}
+  .logic-signals dt{color:#7F93A3;font:10px/1.3 var(--mono);text-transform:uppercase;margin-bottom:4px}
+  .logic-signals dd{color:var(--lab-teal);font:11px/1.55 var(--mono);margin:0}
+  .gate-legend{display:flex;gap:16px;flex-wrap:wrap;color:#8FA3B2;font:10px/1.4 var(--mono);margin-top:16px}
+  .gate-legend span{display:inline-flex;align-items:center;gap:6px}
+  .gate-legend i{display:inline-block;width:14px;height:3px;background:var(--lab-teal)}
+  .gate-legend span:nth-child(2) i{background:var(--lab-amber)}
+  .gate-legend span:nth-child(3) i{background:#64748B}
+  .gate-raw{padding:14px}
+  .gate-guided[hidden],.gate-raw[hidden]{display:none}
+  .schematic-workbench{min-width:0}
+  .schematic-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px}
+  .schematic-source{flex:1;min-width:0;font:11px/1.4 var(--mono);color:var(--lab-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .schematic-viewport{
+    height:440px;overflow:auto;background:#F8FAFC;border-radius:12px;overscroll-behavior:contain;
+    scrollbar-color:#64748B #E2E8F0;
+  }
+  .schematic-viewport img{display:block;width:100%;max-width:none;height:auto;transform-origin:top left}
+  .schematic-caption{display:flex;justify-content:space-between;gap:18px;color:var(--lab-muted);font-size:12px;margin-top:10px}
+  .schematic-caption a{color:var(--lab-teal)}
+  .raw-help{color:#8FA3B2;font:11px/1.55 var(--mono);margin:0 0 10px}
+
+  /* operation view */
+  .operation-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(250px,.75fr);gap:18px}
+  .datapath-stage{position:relative;background:#0E1822;border-radius:12px;min-height:390px;padding:20px;overflow:auto}
+  .op-map{min-width:640px;display:grid;grid-template-columns:repeat(4,1fr);gap:42px 34px;position:relative;padding:18px 4px}
+  .op-map::before{content:"";position:absolute;left:10%;right:10%;top:91px;height:2px;background:#3A4D5D}
+  .op-map::after{content:"";position:absolute;left:10%;right:10%;top:251px;height:2px;background:#3A4D5D}
+  .op-node{
+    position:relative;z-index:1;min-height:94px;background:#152331;border:1px solid #385064;border-radius:12px;padding:14px;
+    transition:background .32s cubic-bezier(.22,1,.36,1),border-color .32s cubic-bezier(.22,1,.36,1),box-shadow .32s cubic-bezier(.22,1,.36,1);
+  }
+  .op-node strong{display:block;color:var(--lab-text);font:600 14px/1.2 var(--disp);margin-bottom:8px}
+  .op-node span{display:block;color:var(--lab-muted);font:11px/1.55 var(--mono)}
+  .op-node.is-active{background:#12313A;border-color:var(--lab-teal);box-shadow:0 10px 24px rgba(0,0,0,.34)}
+  .op-node.is-done{border-color:#527080}
+  .op-node.result-node.is-active{background:#422314;border-color:var(--lab-amber);box-shadow:0 10px 24px rgba(0,0,0,.34)}
+  .op-flow{position:absolute;z-index:0;background:var(--lab-teal);height:3px;top:90px;left:10%;width:80%;transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+  .operation-readout{background:#111B26;border-radius:12px;padding:18px;display:flex;flex-direction:column}
+  .operation-equation{font:600 26px/1.15 var(--disp);margin-bottom:18px}
+  .operation-equation span{color:var(--lab-amber)}
+  .op-value{border-top:1px solid var(--lab-line);padding:13px 0}
+  .op-value b{display:block;color:var(--lab-teal);font:600 11px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
+  .op-value code{background:transparent;color:var(--lab-text);padding:0;font-size:12px}
+  .stage-steps{display:flex;gap:6px;margin-top:16px;overflow-x:auto;padding-bottom:4px}
+  .stage-step{
+    appearance:none;min-width:98px;border:1px solid #33495B;background:#111B26;color:var(--lab-muted);border-radius:8px;
+    padding:10px;text-align:left;cursor:pointer;font:600 11px/1.3 var(--mono);
+  }
+  .stage-step small{display:block;font-weight:400;color:#7F93A3;margin-top:3px}
+  .stage-step[aria-current="step"]{border-color:var(--lab-amber);color:var(--lab-text);background:#352218}
+
+  /* waveform view */
+  .wave-shell{background:#071018;border-radius:12px;overflow:hidden}
+  .wave-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-bottom:1px solid var(--lab-line)}
+  .wave-time{font:600 12px/1 var(--mono);color:var(--lab-teal)}
+  .wave-scroll{overflow-x:auto}
+  .wave-svg{display:block;min-width:820px;width:100%;height:auto}
+  .wave-grid{stroke:#1C2D3A;stroke-width:1}
+  .wave-label{fill:#B8C6D1;font:11px var(--mono)}
+  .wave-trace{fill:none;stroke:#22D3EE;stroke-width:1.6;vector-effect:non-scaling-stroke}
+  .wave-bus{fill:#142532;stroke:#496275;stroke-width:1}
+  .wave-bus-text{fill:#E2E8F0;font:10px var(--mono)}
+  .wave-cursor{stroke:#FB923C;stroke-width:2;vector-effect:non-scaling-stroke}
+  .wave-event{fill:#FB923C;font:10px var(--mono)}
+  .wave-scrubber{width:min(560px,60vw);accent-color:var(--lab-amber)}
+  .wave-readout{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--lab-line);border-top:1px solid var(--lab-line)}
+  .wave-readout div{background:#0E1822;padding:11px 13px;min-width:0}
+  .wave-readout b{display:block;color:#7F93A3;font:10px/1.4 var(--mono);text-transform:uppercase}
+  .wave-readout span{display:block;color:var(--lab-text);font:12px/1.5 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* FSM journey */
+  .fsm-track{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:36px;padding:50px 10px 34px}
+  .fsm-track::before{content:"";position:absolute;left:12%;right:12%;top:91px;height:2px;background:#3A4D5D}
+  .fsm-progress{position:absolute;left:12%;top:90px;width:76%;height:4px;background:var(--lab-amber);transform:scaleX(0);transform-origin:left;transition:transform .55s cubic-bezier(.22,1,.36,1)}
+  .fsm-state{
+    appearance:none;position:relative;z-index:1;min-height:88px;border:1px solid #40586B;background:#13212D;color:var(--lab-text);
+    border-radius:12px;padding:14px 12px;text-align:left;cursor:pointer;
+  }
+  .fsm-state b{display:block;font:600 14px/1.2 var(--disp)}
+  .fsm-state span{display:block;color:var(--lab-muted);font:11px/1.45 var(--mono);margin-top:7px}
+  .fsm-state[aria-current="step"]{border-color:var(--lab-amber);background:#3A2418;box-shadow:0 12px 26px rgba(0,0,0,.34)}
+  .fsm-state.is-past{border-color:#587080}
+  .fsm-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.55fr);gap:18px;background:#0E1822;border-radius:12px;padding:18px}
+  .fsm-detail h5{font:600 18px/1.3 var(--disp);margin:0 0 6px}
+  .fsm-detail p{color:var(--lab-muted);font-size:14px;margin:0}
+  .fsm-registers{display:grid;grid-template-columns:1fr 1fr;gap:8px;font:11px/1.4 var(--mono)}
+  .fsm-registers div{background:#142532;border-radius:7px;padding:9px;color:var(--lab-muted)}
+  .fsm-registers b{display:block;color:var(--lab-teal);margin-bottom:3px}
+  .lab-note{color:#91A5B5;font:11px/1.6 var(--mono);margin:14px 0 0}
+  .mobile-scroll-hint{display:none;color:#91A5B5;font:11px/1.5 var(--mono);margin:8px 0 0}
+
+  @media(max-width:980px){
+    .gate-layout{grid-template-columns:1fr}
+    .module-list{display:grid;grid-template-columns:repeat(4,1fr)}
+  }
+  @media(max-width:760px){
+    .lab-head,.lab-view{padding-left:16px;padding-right:16px}
+    .lab-title-row,.lab-view-head{display:block}
+    .lab-title-row p,.lab-meta{margin-top:8px}
+    .gate-layout,.operation-grid,.fsm-detail{grid-template-columns:1fr}
+    .module-list{display:grid;grid-template-columns:1fr 1fr}
+    .gate-modebar,.gate-guide-head{display:block}
+    .gate-source{display:block;text-align:left;margin-top:8px}
+    .gate-guided{padding:16px}
+    .gate-facts{margin-top:16px;white-space:normal;flex-wrap:wrap}
+    .logic-flow{display:flex;flex-direction:column;gap:22px}
+    .logic-stage{min-height:auto}
+    .logic-stage:not(:last-child)::after{top:100%;left:28px;width:1px;height:22px}
+    .logic-stage:not(:last-child)::before{top:calc(100% + 15px);left:24px;transform:rotate(135deg)}
+    .logic-detail{grid-template-columns:1fr}
+    .schematic-viewport{height:360px}
+    .wave-readout{grid-template-columns:1fr 1fr}
+    .fsm-track{grid-template-columns:1fr;gap:10px;padding:12px 0}
+    .fsm-track::before,.fsm-progress{display:none}
+    .fsm-state{min-height:auto}
+    .mobile-scroll-hint{display:block}
+  }
+  @media(prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .op-node,.op-flow,.fsm-progress{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ MASTHEAD ============ -->
+  <header class="mast">
+    <div class="eyebrow">Tiny Tapeout · IHP SG13G2 · Digital ASIC · Implementation Specification</div>
+    <h1>FPU&#8209;130 <span class="dim">/ bfloat16 coprocessor</span></h1>
+    <p class="sub">A compact 16-bit floating-point coprocessor with CRC-protected SPI requests, an accumulator, and a combinational arithmetic datapath.</p>
+    <div class="metarow">
+      <span class="chip">Document <b>Rev 0.5 — RTL aligned</b></span>
+      <span class="chip">Supersedes <b>Rev 0.4 draft</b></span>
+      <span class="chip">Target <b>ttihp · SG13G2 130 nm</b></span>
+      <span class="chip">Date <b>2026-08-23</b></span>
+      <span class="chip amber">Status: IMPLEMENTED — sign-off items remain</span>
+    </div>
+  </header>
+
+  <p class="lead">Revision 0.5 replaces the aspirational architecture in Rev 0.4 with the behavior implemented by the current RTL and exercised by the repository tests. The source hierarchy is authoritative for logic, the cocotb suites are authoritative for externally tested behavior, and <code>info.yaml</code> plus <code>src/config.json</code> describe the current Tiny Tapeout integration. Known disagreements between those sources are called out rather than silently resolved.</p>
+
+  <div class="note fix">
+    <span class="tag">Revision alignment</span>
+    Rev 0.4 proposed parallel burst I/O, CRC-3 plus CRC-8/SMBUS, a separate control byte, and an iterative shared datapath. None of those mechanisms is present in the current implementation. Rev 0.5 specifies the SPI-only, CRC-8/AUTOSAR, combinational design in <code>src/</code>.
+  </div>
+
+  <div class="note">
+    <span class="tag" style="color:var(--muted)">Revision history</span>
+    <strong>0.1</strong> initial concept · <strong>0.2</strong> expanded draft · <strong>0.3</strong> selected bfloat16 · <strong>0.4</strong> proposed dual-transport architecture · <strong>0.5</strong> realigned the specification to implemented RTL, tests, IHP hardening, and the 1×2 project allocation.
+  </div>
+
+  <nav class="toc">
+    <a href="#s1"><span class="n">1</span>Introduction &amp; Scope</a>
+    <a href="#s2"><span class="n">2</span>Implemented Decisions</a>
+    <a href="#s3"><span class="n">3</span>Target Platform</a>
+    <a href="#s4"><span class="n">4</span>Number Format</a>
+    <a href="#s5"><span class="n">5</span>Top-Level Architecture</a>
+    <a href="#s6"><span class="n">6</span>Pin Interface</a>
+    <a href="#s7"><span class="n">7</span>SPI Interface</a>
+    <a href="#s8"><span class="n">8</span>Request &amp; Response Frames</a>
+    <a href="#s9"><span class="n">9</span>Operations &amp; Status</a>
+    <a href="#s10"><span class="n">10</span>Accumulator &amp; Writeback</a>
+    <a href="#s11"><span class="n">11</span>CRC Definition</a>
+    <a href="#s12"><span class="n">12</span>Datapath Micro-architecture</a>
+    <a href="#s13"><span class="n">13</span>Control FSM</a>
+    <a href="#s14"><span class="n">14</span>Worked Transaction</a>
+    <a href="#s15"><span class="n">15</span>Physical Implementation</a>
+    <a href="#s16"><span class="n">16</span>Reset &amp; Clocking</a>
+    <a href="#s17"><span class="n">17</span>Verification</a>
+    <a href="#s18"><span class="n">18</span>Interactive Transaction Lab</a>
+    <a href="#s19"><span class="n">19</span>Known Limitations &amp; Roadmap</a>
+  </nav>
+
+  <!-- ============ 1. INTRO ============ -->
+  <section id="s1">
+    <div class="secnum">SECTION 01</div>
+    <h2>Introduction &amp; Scope</h2>
+    <p>FPU-130 is an SPI-controlled arithmetic coprocessor for 16-bit <strong>bfloat16</strong> values. A host sends a command, one or two operands, and a CRC. The core computes the selected operation, stores the result in a 16-bit accumulator, and exposes a 24-bit response containing status and result.</p>
+
+    <h4>Implemented goals</h4>
+    <ul>
+      <li>Support add, subtract, multiply, divide, negate, absolute value, comparison, and no-op.</li>
+      <li>Fit the project in a <strong>1×2 Tiny Tapeout allocation</strong> on the IHP SG13G2 130 nm open PDK.</li>
+      <li>Cross from an asynchronous SPI host into the core clock domain through two-flop synchronizers.</li>
+      <li>Detect damaged requests with CRC-8/AUTOSAR and return the error state to the host.</li>
+      <li>Reuse the previous result through an accumulator-select command bit.</li>
+    </ul>
+
+    <h4>Non-goals in this revision</h4>
+    <ul>
+      <li>IEEE-754 conformance for every special value and rounding case.</li>
+      <li>Parallel or burst data transport.</li>
+      <li>Multiple outstanding requests, pipelined arithmetic throughput, or a host interrupt.</li>
+      <li>A guaranteed production clock or SPI frequency before timing sign-off.</li>
+    </ul>
+  </section>
+
+  <!-- ============ 2. DECISIONS ============ -->
+  <section id="s2">
+    <div class="secnum">SECTION 02</div>
+    <h2>Implemented Design Decisions</h2>
+    <p>These choices are observable in the current source rather than proposals awaiting RTL.</p>
+
+    <div class="note decision">
+      <span class="tag">D1 · bfloat16 data</span>
+      Operands, accumulator state, and arithmetic results use one sign bit, eight exponent bits, and seven stored fraction bits.
+    </div>
+    <div class="note decision">
+      <span class="tag">D2 · SPI-only transport</span>
+      Commands and operands enter on <code>uio[1]</code> and responses leave on <code>uio[2]</code>. Dedicated <code>ui_in</code>/<code>uo_out</code> pins and <code>uio[7:4]</code> are unused.
+    </div>
+    <div class="note decision">
+      <span class="tag">D3 · Combinational arithmetic core</span>
+      ADD/SUB use alignment, significand arithmetic, normalization, and rounding logic. MUL uses an 8×8 Dadda tree. DIV uses a reciprocal lookup followed by the same multiplication path. The datapath is not iterative.
+    </div>
+    <div class="note decision">
+      <span class="tag">D4 · One request CRC</span>
+      A single CRC-8/AUTOSAR byte protects the command and all operand bytes. There is no instruction CRC-3 and no separate control byte.
+    </div>
+    <div class="note decision">
+      <span class="tag">D5 · IHP 1×2 integration</span>
+      The Tiny Tapeout metadata selects <code>ttihp</code>, IHP SG13G2, and a 1×2 footprint. Physical hardening is configured for a 35 ns clock period.
+    </div>
+  </section>
+
+  <!-- ============ 3. TARGET ============ -->
+  <section id="s3">
+    <div class="secnum">SECTION 03</div>
+    <h2>Target Platform</h2>
+    <div class="kv">
+      <div><div class="lbl">Top module</div><div class="val"><small>tt_um_140oo041_fpu130</small></div></div>
+      <div><div class="lbl">Process</div><div class="val">130 nm <small>IHP SG13G2</small></div></div>
+      <div><div class="lbl">Allocation</div><div class="val">1×2 <small>Tiny Tapeout</small></div></div>
+      <div><div class="lbl">RTL</div><div class="val">Verilog <small>synthesizable source</small></div></div>
+      <div><div class="lbl">Hardening constraint</div><div class="val">35 ns <small>≈28.6 MHz</small></div></div>
+      <div><div class="lbl">Transport</div><div class="val">SPI <small>Mode 0, MSB-first</small></div></div>
+    </div>
+
+    <p>The GDS workflow uses the Tiny Tapeout <code>ttihp26b</code> action with <code>pdk: ihp-sg13g2</code>. The repository contains the hardening configuration and gate-level test path, but no checked-in final timing, utilization, power, DRC, or LVS report. This document therefore records configuration targets, not measured post-route guarantees.</p>
+
+    <div class="note open">
+      <span class="tag">Sign-off discrepancy · clock metadata</span>
+      <code>info.yaml</code> advertises 50 MHz while <code>src/config.json</code> constrains implementation to a 35 ns period. Rev 0.5 treats 35 ns as the current physical constraint and does not claim a supported 50 MHz operating point. Update the public metadata after timing is closed.
+    </div>
+  </section>
+
+  <!-- ============ 4. FORMAT ============ -->
+  <section id="s4">
+    <div class="secnum">SECTION 04</div>
+    <h2>Number Format</h2>
+    <p>Each operand and result is a 16-bit bfloat16 word. Its fields match the upper half of an IEEE-754 binary32 value.</p>
+    <table class="tbl">
+      <tr><th>Bits</th><th>Field</th><th>Meaning</th></tr>
+      <tr><td class="m">15</td><td>Sign</td><td>0 positive, 1 negative.</td></tr>
+      <tr><td class="m">14:7</td><td>Exponent</td><td>Eight-bit biased exponent, bias 127.</td></tr>
+      <tr><td class="m">6:0</td><td>Fraction</td><td>Seven stored fraction bits; normal values have an implicit leading 1.</td></tr>
+    </table>
+
+    <p>SPI transfers each value <strong>high byte first</strong>. For example, 1.0 is <code>0x3F80</code> and travels as <code>0x3F</code>, then <code>0x80</code>.</p>
+
+    <h3>4.1 Implemented numerical behavior</h3>
+    <ul>
+      <li>Guard, round, and sticky bits implement round-to-nearest, ties-to-even on the arithmetic path.</li>
+      <li>Inputs with exponent zero are treated as zero; subnormal inputs are not preserved.</li>
+      <li>Underflowing arithmetic results flush to signed zero.</li>
+      <li>Overflow and finite division by zero produce signed infinity.</li>
+      <li>Invalid arithmetic produces canonical quiet NaN <code>0x7FC0</code>.</li>
+      <li>NaN comparisons return false.</li>
+    </ul>
+    <p>Host conversion by taking the upper 16 bits of binary32 matches the repository test helper, but that helper truncates during conversion; it is separate from the core's arithmetic rounding behavior.</p>
+  </section>
+
+  <!-- ============ 5. ARCHITECTURE ============ -->
+  <section id="s5">
+    <div class="secnum">SECTION 05</div>
+    <h2>Top-Level Architecture</h2>
+    <p>The design has one serial front end, a compact controller, and a combinational arithmetic core whose output is committed into the accumulator.</p>
+    <table class="tbl">
+      <tr><th>Block</th><th>Source</th><th>Responsibility</th></tr>
+      <tr><td>Top-level integration</td><td class="m">src/project.v</td><td>Pin mapping, byte assembly, command decode, status packing, and block wiring.</td></tr>
+      <tr><td>SPI front end</td><td class="m">src/SPI.v<br>src/misc.v</td><td>Synchronizers, serial shifting, bit counters, CRC state, and 24-bit MISO serialization.</td></tr>
+      <tr><td>Controller</td><td class="m">src/fsm.v</td><td>Three-state IDLE/SPI/PROCESS sequencing.</td></tr>
+      <tr><td>Result register</td><td class="m">src/FPU_Unit/fpu_system.v</td><td>Accumulator selection, result commit, ready pulse, and exception flag registers.</td></tr>
+      <tr><td>Arithmetic</td><td class="m">src/FPU_Unit/fpu_core.v</td><td>bfloat16 unpack, operation selection, special cases, normalization, rounding, and result muxing.</td></tr>
+      <tr><td>Arithmetic helpers</td><td class="m">src/Formatting/<br>src/Multiplier/<br>src/Divider/</td><td>Alignment, normalization, rounding, Dadda multiplication, and reciprocal lookup.</td></tr>
+    </table>
+
+    <div class="note">
+      <span class="tag" style="color:var(--muted)">Data flow</span>
+      SPI bits → synchronized byte receiver → command/operand registers → combinational FPU → ACC and flag registers → <code>{status, ACC}</code> → 24-bit MISO serializer.
+    </div>
+  </section>
+
+  <!-- ============ 6. PINS ============ -->
+  <section id="s6">
+    <div class="secnum">SECTION 06</div>
+    <h2>Pin Interface</h2>
+    <table class="tbl">
+      <tr><th>Pin</th><th>Direction</th><th>Signal</th><th>Implemented behavior</th></tr>
+      <tr><td class="m">uio[0]</td><td>Input</td><td class="m">spi_cs_n</td><td>Active-low chip select.</td></tr>
+      <tr><td class="m">uio[1]</td><td>Input</td><td class="m">spi_mosi</td><td>Command, operand, and CRC input.</td></tr>
+      <tr><td class="m">uio[2]</td><td>Output</td><td class="m">spi_miso</td><td>Status/result serial output.</td></tr>
+      <tr><td class="m">uio[3]</td><td>Input</td><td class="m">spi_sck</td><td>Host-provided SPI clock, sampled in the core domain.</td></tr>
+      <tr><td class="m">uio[7:4]</td><td>Input</td><td>Unused</td><td>Ignored by the RTL.</td></tr>
+      <tr><td class="m">ui_in[7:0]</td><td>Input</td><td>Unused</td><td>Ignored by the RTL; no parallel request path.</td></tr>
+      <tr><td class="m">uo_out[7:0]</td><td>Output</td><td>Unused</td><td>Driven to zero.</td></tr>
+      <tr><td class="m">clk</td><td>Input</td><td class="m">clk</td><td>Core and transport-sampling clock.</td></tr>
+      <tr><td class="m">rst_n</td><td>Input</td><td class="m">rst_n</td><td>Active-low reset.</td></tr>
+      <tr><td class="m">ena</td><td>Input</td><td>Tile enable</td><td>Present at the wrapper but currently ignored.</td></tr>
+    </table>
+    <p><code>uio_oe</code> is the constant <code>0x04</code>, so only MISO is configured as an output. MISO is not dynamically tri-stated when chip select is inactive; hosts must not share the line with another always-enabled peripheral unless external isolation is provided.</p>
+  </section>
+
+  <!-- ============ 7. SPI ============ -->
+  <section id="s7">
+    <div class="secnum">SECTION 07</div>
+    <h2>SPI Interface</h2>
+    <p>The interface is intended for SPI Mode 0 operation: clock idle low, MSB first. The external SCK is not used as a Verilog clock. MOSI, CS, and SCK pass through two-flop synchronizers; the core detects synchronized SCK rising edges and shifts one bit on each detected edge.</p>
+
+    <h3>7.1 Command byte</h3>
+    <table class="tbl">
+      <tr><th>Bits</th><th>Field</th><th>Definition</th></tr>
+      <tr><td class="m">7:5</td><td>Opcode</td><td>Selects ADD through NOP.</td></tr>
+      <tr><td class="m">4</td><td>ACC</td><td>When set, operand A is taken from the accumulator.</td></tr>
+      <tr><td class="m">3</td><td>Arity</td><td>0 selects a four-byte unary frame; 1 selects a six-byte binary frame.</td></tr>
+      <tr><td class="m">2:0</td><td>TAG</td><td>Three-bit request tag echoed in response status bits 7:5.</td></tr>
+    </table>
+    <p>Arity is supplied by the host and is not derived from the opcode. A mismatched arity changes where the receiver expects the end of the frame.</p>
+
+    <h3>7.2 Clock-domain requirements</h3>
+    <p>The synchronizers and edge detector add multiple core-clock cycles of observation latency. The host must hold MOSI stable around each SCK rising edge and run SCK substantially slower than the core clock. No maximum SCK frequency is signed off in this revision. Start bring-up at a low frequency and validate timing on the selected board and silicon.</p>
+    <div class="note open">
+      <span class="tag">Not a frequency guarantee</span>
+      The interactive waveform in §18 uses 40 MHz core and 10 MHz SCK as a deterministic simulation fixture. It does not override the 35 ns hardening constraint or establish a characterized SPI ceiling.
+    </div>
+  </section>
+
+  <!-- ============ 8. FRAMES ============ -->
+  <section id="s8">
+    <div class="secnum">SECTION 08</div>
+    <h2>Request &amp; Response Frames</h2>
+    <h3>8.1 Requests on MOSI</h3>
+    <table class="tbl">
+      <tr><th>Frame</th><th>Bytes, in transfer order</th><th>Total</th></tr>
+      <tr><td>Unary</td><td class="m">command · A[15:8] · A[7:0] · CRC-8</td><td class="m">4 bytes</td></tr>
+      <tr><td>Binary</td><td class="m">command · A[15:8] · A[7:0] · B[15:8] · B[7:0] · CRC-8</td><td class="m">6 bytes</td></tr>
+    </table>
+    <p>Chip select remains asserted for the request. The final CRC covers every preceding byte in the frame. ACC does not shorten a frame: even when ACC selects the prior result as operand A, the receiver still consumes the length selected by the arity bit.</p>
+
+    <h3>8.2 Responses on MISO</h3>
+    <p>The response word is always 24 bits, MSB first:</p>
+    <div class="note"><code>status[7:0] · result[15:8] · result[7:0]</code></div>
+    <p>SPI is full duplex, so MISO shifts the response that was available when a transaction began. A newly requested result is not available until the complete request has been received and processed. The simplest host sequence is therefore:</p>
+    <ol>
+      <li>Assert CS and transmit the complete request.</li>
+      <li>Allow the synchronized receiver and result register to settle.</li>
+      <li>Deassert and reassert CS, then clock 24 bits to read status and result.</li>
+    </ol>
+    <p>Hosts may overlap a read with a later request, but they must associate the returned word with the earlier operation using TAG.</p>
+  </section>
+
+  <!-- ============ 9. OPS ============ -->
+  <section id="s9">
+    <div class="secnum">SECTION 09</div>
+    <h2>Operations &amp; Status</h2>
+    <table class="tbl">
+      <tr><th class="m">Opcode</th><th>Mnemonic</th><th>Normal arity</th><th>Result</th></tr>
+      <tr><td class="m">000</td><td class="tag-op">ADD</td><td>Binary</td><td><code>A + B</code></td></tr>
+      <tr><td class="m">001</td><td class="tag-op">SUB</td><td>Binary</td><td><code>A − B</code></td></tr>
+      <tr><td class="m">010</td><td class="tag-op">MUL</td><td>Binary</td><td><code>A × B</code></td></tr>
+      <tr><td class="m">011</td><td class="tag-op">DIV</td><td>Binary</td><td>Approximate <code>A ÷ B</code> using reciprocal lookup.</td></tr>
+      <tr><td class="m">100</td><td class="tag-op">NEG</td><td>Unary</td><td>Invert A's sign bit.</td></tr>
+      <tr><td class="m">101</td><td class="tag-op">ABS</td><td>Unary</td><td>Clear A's sign bit.</td></tr>
+      <tr><td class="m">110</td><td class="tag-op">SLT</td><td>Binary</td><td><code>1.0</code> if A &lt; B, otherwise <code>0.0</code>.</td></tr>
+      <tr><td class="m">111</td><td class="tag-op">NOP</td><td>Host-defined</td><td>No accumulator writeback.</td></tr>
+    </table>
+
+    <h3>9.1 Status byte</h3>
+    <table class="tbl">
+      <tr><th>Bits</th><th>Field</th><th>Meaning</th></tr>
+      <tr><td class="m">7:5</td><td>TAG</td><td>Echo of command bits 2:0.</td></tr>
+      <tr><td class="m">4</td><td>SPI_ERROR</td><td>CRC residue did not match the valid frame residue.</td></tr>
+      <tr><td class="m">3</td><td>VALID</td><td>Constant 1 in the current implementation.</td></tr>
+      <tr><td class="m">2</td><td>UNDERFLOW</td><td>Arithmetic result flushed below the normal range.</td></tr>
+      <tr><td class="m">1</td><td>OVERFLOW</td><td>Finite arithmetic overflowed to infinity.</td></tr>
+      <tr><td class="m">0</td><td>NAN</td><td>Operation produced an invalid/NaN result.</td></tr>
+    </table>
+    <p>There is no BUSY, inexact, saturation, clear-flags, clear-accumulator, or rounding-mode field in the current protocol.</p>
+  </section>
+
+  <!-- ============ 10. ACC ============ -->
+  <section id="s10">
+    <div class="secnum">SECTION 10</div>
+    <h2>Accumulator &amp; Writeback</h2>
+    <p>The 16-bit <code>accumulate_register</code> is both the stored result and the source selected by command bit 4.</p>
+    <ul>
+      <li><strong>ACC=0:</strong> the arithmetic core receives operand A from the request.</li>
+      <li><strong>ACC=1:</strong> the core receives the previous accumulator value as operand A; request A is still received but ignored by the datapath.</li>
+      <li>ADD, SUB, MUL, DIV, NEG, ABS, and SLT write their result to ACC.</li>
+      <li>NOP preserves ACC.</li>
+      <li>Reset clears ACC to <code>0x0000</code>; no command clears it directly.</li>
+    </ul>
+    <p>When a complete frame triggers execution, the combinational result is captured on a core clock edge. <code>result_ready</code> pulses while the registered result and flags become available to the response serializer.</p>
+  </section>
+
+  <!-- ============ 11. CRC ============ -->
+  <section id="s11">
+    <div class="secnum">SECTION 11</div>
+    <h2>CRC Definition</h2>
+    <table class="tbl">
+      <tr><th>Parameter</th><th class="m">Value</th></tr>
+      <tr><td>Algorithm</td><td class="m">CRC-8/AUTOSAR</td></tr>
+      <tr><td>Polynomial</td><td class="m">0x2F</td></tr>
+      <tr><td>Initial value</td><td class="m">0xFF</td></tr>
+      <tr><td>Input/output reflection</td><td class="m">false / false</td></tr>
+      <tr><td>Final XOR</td><td class="m">0xFF</td></tr>
+      <tr><td>Protected bytes</td><td class="m">command + all operand bytes</td></tr>
+      <tr><td>Byte/bit order</td><td class="m">transfer order, MSB first</td></tr>
+    </table>
+    <p>The host computes the CRC over the request bytes and appends the resulting byte. The receiver continues the same LFSR across the appended CRC and checks the final residue used by the RTL.</p>
+    <div class="note open">
+      <span class="tag">Current error policy</span>
+      A bad CRC sets <code>SPI_ERROR</code>, but the top level does not gate arithmetic writeback with that error. Software must discard the associated result and resend the operation. Suppressing execution on a failed CRC remains a hardening item.
+    </div>
+  </section>
+
+  <!-- ============ 12. DATAPATH ============ -->
+  <section id="s12">
+    <div class="secnum">SECTION 12</div>
+    <h2>Datapath Micro-architecture</h2>
+    <p><code>fpu_core</code> is combinational. The surrounding <code>fpu_system</code> register captures its result and flags.</p>
+    <table class="tbl">
+      <tr><th>Path</th><th>Implementation</th></tr>
+      <tr><td>Unpack and classify</td><td>Extract sign, exponent, and fraction; identify zero, infinity, and NaN. Exponent-zero inputs are treated as zero.</td></tr>
+      <tr><td>ADD/SUB</td><td>Compare magnitudes, cap the alignment shift, align the smaller significand with G/R/S bits, add or subtract, then normalize.</td></tr>
+      <tr><td>MUL</td><td>Multiply two 8-bit significands with a combinational Dadda reduction tree and final carry-propagate addition.</td></tr>
+      <tr><td>DIV</td><td>Index a 128-entry reciprocal LUT with B's fraction, multiply A by that fixed-point reciprocal, and adjust the exponent.</td></tr>
+      <tr><td>Round and pack</td><td>Normalize, apply round-to-nearest ties-to-even, and pack sign, exponent, and seven fraction bits.</td></tr>
+      <tr><td>Special cases</td><td>Select signed zero, infinity, canonical NaN, NEG/ABS bit transforms, SLT result, or no writeback.</td></tr>
+    </table>
+    <p>DIV is an area-conscious approximation, not an iterative quotient engine. Its accuracy is bounded by the reciprocal table and subsequent bfloat16 rounding. The test suite allows a small ULP tolerance for randomized division cases.</p>
+    <p>For a block-by-block treatment of the arithmetic implementation, see the companion <a href="FPU_Compute_Core_Documentation.html">Compute Core Documentation</a>.</p>
+  </section>
+
+  <!-- ============ 13. FSM ============ -->
+  <section id="s13">
+    <div class="secnum">SECTION 13</div>
+    <h2>Control Unit FSM</h2>
+    <p>The encoded controller contains three states:</p>
+    <table class="tbl">
+      <tr><th>State</th><th>Purpose</th><th>Exit condition</th></tr>
+      <tr><td class="m">IDLE · 000</td><td>Wait for synchronized active-low chip select.</td><td><code>~cs_sync</code> → SPI.</td></tr>
+      <tr><td class="m">SPI · 001</td><td>Receive the request and serialize the available response.</td><td><code>fpu_pulse</code> → PROCESS.</td></tr>
+      <tr><td class="m">PROCESS · 010</td><td>Allow the result/flag registers to commit.</td><td><code>result_ready</code> → IDLE.</td></tr>
+    </table>
+    <p>The top-level byte counter determines frame completion from the host-supplied arity bit. Operand bytes are assembled high byte first. A one-shot derived from <code>input_data_ready</code> creates <code>fpu_pulse</code>, which triggers the arithmetic commit and advances the controller.</p>
+    <p>The response serializer presents its first bit when synchronized CS becomes active, then advances through the 24-bit word with detected SCK edges.</p>
+  </section>
+
+  <!-- ============ 14. WORKED ============ -->
+  <section id="s14">
+    <div class="secnum">SECTION 14</div>
+    <h2>Worked Transaction</h2>
+    <h3>14.1 ADD 1.0 + 2.0, tag 0</h3>
+    <table class="tbl">
+      <tr><th>Item</th><th class="m">Value</th><th>Explanation</th></tr>
+      <tr><td>Command</td><td class="m">0x08</td><td>Opcode 000 (ADD), ACC=0, binary arity=1, TAG=0.</td></tr>
+      <tr><td>Operand A</td><td class="m">0x3F · 0x80</td><td>bfloat16 1.0, high byte first.</td></tr>
+      <tr><td>Operand B</td><td class="m">0x40 · 0x00</td><td>bfloat16 2.0, high byte first.</td></tr>
+      <tr><td>CRC</td><td class="m">0x34</td><td>CRC-8/AUTOSAR over <code>08 3F 80 40 00</code>.</td></tr>
+      <tr><td>Later response</td><td class="m">0x08 · 0x40 · 0x40</td><td>Status 0x08 (valid, no flags), result 0x4040 (3.0).</td></tr>
+    </table>
+    <p>The complete MOSI request is <code>08 3F 80 40 00 34</code>. After the result commits, a separately framed 24-clock read returns <code>08 40 40</code> on MISO.</p>
+
+    <h3>14.2 Accumulating a later operand</h3>
+    <p>To use 3.0 as operand A for the next binary operation, set command bit 4. The receiver still consumes A and B because the binary arity bit controls frame length, but the arithmetic input mux substitutes ACC for request A. Host software may send any placeholder for A and place the new value in B.</p>
+  </section>
+
+  <!-- ============ 15. PHYSICAL ============ -->
+  <section id="s15">
+    <div class="secnum">SECTION 15</div>
+    <h2>Physical Implementation</h2>
+    <table class="tbl">
+      <tr><th>Configuration</th><th class="m">Current value</th></tr>
+      <tr><td>PDK</td><td class="m">IHP SG13G2</td></tr>
+      <tr><td>Tiny Tapeout branch/action</td><td class="m">ttihp26b</td></tr>
+      <tr><td>Footprint</td><td class="m">1×2</td></tr>
+      <tr><td>Clock port</td><td class="m">clk</td></tr>
+      <tr><td>Clock period constraint</td><td class="m">35 ns</td></tr>
+      <tr><td>Placement target density</td><td class="m">60%</td></tr>
+      <tr><td>Clock-tree synthesis</td><td class="m">enabled</td></tr>
+    </table>
+    <p>The design previously targeted Sky130 in draft documentation; that target is obsolete. Rev 0.5 follows the active IHP workflow and gate-level simulation setup.</p>
+    <div class="note open">
+      <span class="tag">Reports required for sign-off</span>
+      Record post-route cell area, utilization, worst setup/hold slack, power, DRC, LVS, antenna, and gate-level simulation results from a named hardening run before making tapeout or frequency claims.
+    </div>
+  </section>
+
+  <!-- ============ 16. RESET ============ -->
+  <section id="s16">
+    <div class="secnum">SECTION 16</div>
+    <h2>Reset &amp; Clocking</h2>
+    <ul>
+      <li><strong>Reset polarity:</strong> <code>rst_n</code> is active low.</li>
+      <li><strong>Reset state:</strong> accumulator, result-ready, flags, shift state, and counters return to their idle values; synchronized CS resets inactive.</li>
+      <li><strong>Clock domains:</strong> arithmetic and control use <code>clk</code>. SPI pins are asynchronous inputs sampled into that domain; SCK is never connected as a clock-tree root.</li>
+      <li><strong>Enable:</strong> <code>ena</code> is currently unused, so disabling the tile through that input does not stop state changes.</li>
+      <li><strong>Clock constraint:</strong> hardening currently uses 35 ns. The public metadata and host SCK limit remain to be reconciled with final STA.</li>
+    </ul>
+    <p>The RTL contains both positive- and negative-edge sequential logic at the top level. Final timing review must cover those half-cycle paths as well as the combinational arithmetic path.</p>
+  </section>
+
+  <!-- ============ 17. VERIFY ============ -->
+  <section id="s17">
+    <div class="secnum">SECTION 17</div>
+    <h2>Verification</h2>
+    <p>The repository uses cocotb with Icarus Verilog for RTL verification and a separate top-level suite for synthesized gate-level simulation.</p>
+    <table class="tbl">
+      <tr><th>Layer</th><th>Coverage present in the repository</th></tr>
+      <tr><td>SPI unit behavior</td><td>Reset, byte receive, MSB-first transmit, CS gating, counters, multiple bytes, and CRC progression.</td></tr>
+      <tr><td>Arithmetic</td><td>Directed ADD, SUB, MUL, DIV, NEG, ABS, SLT, and NOP cases; exponent-alignment cases; consecutive operations; randomized binary operations.</td></tr>
+      <tr><td>Protocol integration</td><td>Frame assembly, CRC error status, accumulator use, TAG echo, 24-bit readback, and status flags.</td></tr>
+      <tr><td>Gate-level boundary</td><td>Top-level pin directions, arithmetic response, exception flags, and bad-CRC reporting through public pins.</td></tr>
+      <tr><td>Documentation fixture</td><td>A reproducible 1.0 + 2.0 SPI waveform and Yosys-generated module schematics used in §18.</td></tr>
+    </table>
+    <p>Run RTL verification with <code>cd test &amp;&amp; make -B</code>. Gate-level verification additionally requires the IHP PDK models and generated netlist supplied by the Tiny Tapeout GDS workflow.</p>
+    <p><strong>Local Rev 0.5 verification:</strong> 86 of 86 expanded cocotb RTL cases passed on 2026-08-23 with Icarus Verilog 12.0 and cocotb 2.0.1. The standalone documentation transaction also compiled, simulated, and asserted result <code>0x4040</code>.</p>
+    <div class="note">
+      <span class="tag" style="color:var(--muted)">Verification boundary</span>
+      Passing functional tests does not establish full IEEE-754 compliance, physical timing closure, or silicon operation. Random tests constrain operands and permit tolerance for approximate division.
+    </div>
+  </section>
+
+
+  <!-- ============ 18. INTERACTIVE LAB ============ -->
+  <section id="s18">
+    <div class="secnum">SECTION 18</div>
+    <h2>Interactive Transaction Lab</h2>
+    <p>Follow one verified <strong>1.0 + 2.0</strong> transaction from serial request to bfloat16 result. The lab joins four views of the same design: synthesized logic, arithmetic stages, an RTL waveform, and the control journey. Use the view tabs below; every replay can also be stepped manually.</p>
+
+    <div class="lab-shell" id="transaction-lab">
+      <div class="lab-head">
+        <div class="lab-title-row">
+          <h3>One transaction, four lenses</h3>
+          <p>Request <code>0x08 · 0x3F80 · 0x4000 · CRC 0x34</code> → result <code>0x4040</code> (3.0).</p>
+        </div>
+        <div class="view-tabs" role="tablist" aria-label="Interactive hardware views">
+          <button class="view-tab" id="tab-gates" role="tab" aria-selected="true" aria-controls="view-gates">02 · Gate level</button>
+          <button class="view-tab" id="tab-operation" role="tab" aria-selected="false" aria-controls="view-operation" tabindex="-1">04 · Operation</button>
+          <button class="view-tab" id="tab-waveform" role="tab" aria-selected="false" aria-controls="view-waveform" tabindex="-1">05 · Waveform</button>
+          <button class="view-tab" id="tab-fsm" role="tab" aria-selected="false" aria-controls="view-fsm" tabindex="-1">06 · FSM journey</button>
+        </div>
+      </div>
+
+      <div class="lab-view" id="view-gates" role="tabpanel" aria-labelledby="tab-gates">
+        <div class="lab-view-head">
+          <div>
+            <h4>Trace the structure first; inspect individual cells second</h4>
+            <p>Choose a module and follow its numbered structural stages. Each stage keeps the RTL signal names and synthesis-relevant cell counts; the complete Yosys graph remains available under Raw netlist.</p>
+          </div>
+          <span class="lab-meta">SYNTHESIS EXPLORER</span>
+        </div>
+        <div class="gate-layout">
+          <div class="module-list" aria-label="Schematic module">
+            <button class="module-button" data-module="multiplier" aria-pressed="true">8×8 multiplier<span>Dadda reduction tree</span></button>
+            <button class="module-button" data-module="divider" aria-pressed="false">Divider LUT<span>7-bit reciprocal index</span></button>
+            <button class="module-button" data-module="spi" aria-pressed="false">SPI receiver<span>sync · shift · CRC</span></button>
+            <button class="module-button" data-module="fsm" aria-pressed="false">Control FSM<span>state and next-state logic</span></button>
+          </div>
+          <div class="gate-workbench">
+            <div class="gate-modebar">
+              <div class="gate-mode-switch" role="group" aria-label="Schematic detail level">
+                <button class="gate-mode-button" type="button" data-gate-mode="guided" aria-pressed="true">Grouped structure</button>
+                <button class="gate-mode-button" type="button" data-gate-mode="raw" aria-pressed="false">Raw netlist</button>
+              </div>
+              <span class="gate-source" id="schematic-source">src/Multiplier/dadda_multiplier.v</span>
+            </div>
+            <div class="gate-guided" id="gate-guided">
+              <div class="gate-guide-head">
+                <div class="gate-guide-copy">
+                  <h5 id="gate-guide-title">8×8 Dadda multiplier: column reduction</h5>
+                  <p id="gate-guide-summary">The tree never forms one wide running sum. It compresses 64 partial-product bits into two carry-save rows for the final adder in <code>fpu_core.v</code>.</p>
+                </div>
+                <dl class="gate-facts" id="gate-facts" aria-label="Module structural facts"></dl>
+              </div>
+              <div class="logic-flow" id="gate-flow" aria-label="Multiplier structural stages"></div>
+              <div class="logic-detail" aria-live="polite">
+                <div>
+                  <h6 id="gate-stage-title">Partial-product plane</h6>
+                  <p id="gate-stage-detail">Every bit of <code>a</code> is ANDed with every bit of <code>b</code>, producing eight weight-aligned rows.</p>
+                </div>
+                <dl class="logic-signals">
+                  <dt>Signals at this boundary</dt>
+                  <dd id="gate-stage-signals">a[7:0], b[7:0] → pp_0_0 … pp_7_7</dd>
+                </dl>
+              </div>
+              <div class="gate-legend" aria-label="Schematic legend">
+                <span><i></i>signal flow</span><span><i></i>selected stage</span><span><i></i>surrounding module boundary</span>
+              </div>
+            </div>
+            <div class="gate-raw" id="gate-raw" hidden>
+              <p class="raw-help">Exact Yosys output. Boxes are lowered logic cells, labeled lines are nets, and arrows follow signal direction. Zoom into one region at a time; this graph is intentionally not used as the overview.</p>
+              <div class="schematic-workbench">
+                <div class="schematic-bar">
+                  <span class="schematic-source" id="schematic-description">Partial products feed full- and half-adder reduction stages, ending in two 16-bit factors.</span>
+                  <div class="lab-tools" aria-label="Schematic zoom">
+                    <button class="lab-button" type="button" data-zoom="out" aria-label="Zoom out">−</button>
+                    <button class="lab-button" type="button" data-zoom="fit">Fit</button>
+                    <button class="lab-button" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+                  </div>
+                </div>
+                <div class="schematic-viewport" id="schematic-viewport" tabindex="0" aria-label="Scrollable synthesized schematic">
+                  <img id="schematic-image" src="assets/schematics/multiplier.svg" alt="Synthesized gate-level schematic of the 8 by 8 Dadda multiplier">
+                </div>
+                <div class="schematic-caption">
+                  <span>Use Grouped structure to recover stage boundaries and signal purpose.</span>
+                  <a id="schematic-open" href="assets/schematics/multiplier.svg" target="_blank" rel="noopener">Open full SVG</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="lab-note">The grouped view is a documented abstraction of the synthesized structure; Raw netlist is the checked-in source of truth. Regenerate snapshots with <code>docs/generate_visual_artifacts.sh</code>. The flow follows Yosys <a href="https://yosyshq.readthedocs.io/projects/yosys/en/0.40/cmd/show.html">show</a> output through Graphviz and shows generic lowered logic, not IHP place-and-route. See the <a href="assets/schematics/TOOL_VERSIONS.txt">tool record</a>.</p>
+      </div>
+
+      <div class="lab-view" id="view-operation" role="tabpanel" aria-labelledby="tab-operation" hidden>
+        <div class="lab-view-head">
+          <div>
+            <h4>Watch 1.0 + 2.0 move through the datapath</h4>
+            <p>Step through unpack, exponent alignment, significand addition, normalization, rounding, and packing. The highlighted route is the ADD path implemented in <code>fpu_core.v</code>.</p>
+          </div>
+          <div class="lab-tools">
+            <button class="lab-button primary" id="operation-play" type="button">Replay operation</button>
+            <button class="lab-button" id="operation-next" type="button">Next stage</button>
+          </div>
+        </div>
+        <div class="operation-grid">
+          <div class="datapath-stage">
+            <div class="op-map" id="operation-map" aria-label="Animated bfloat16 addition datapath">
+              <div class="op-flow" id="operation-flow"></div>
+              <div class="op-node" data-op-stage="0"><strong>Unpack A</strong><span>0 · 01111111 · 0000000</span><span>1.0000000 × 2⁰</span></div>
+              <div class="op-node" data-op-stage="0"><strong>Unpack B</strong><span>0 · 10000000 · 0000000</span><span>1.0000000 × 2¹</span></div>
+              <div class="op-node" data-op-stage="1"><strong>Align</strong><span>A significand >> 1</span><span>0.1000000 × 2¹</span></div>
+              <div class="op-node" data-op-stage="2"><strong>Add</strong><span>0.1000000 + 1.0000000</span><span>1.1000000 × 2¹</span></div>
+              <div class="op-node" data-op-stage="3"><strong>Normalize</strong><span>leading 1 already present</span><span>exponent stays 128</span></div>
+              <div class="op-node" data-op-stage="4"><strong>Round RNE</strong><span>G · R · S = 0 · 0 · 0</span><span>exact; no increment</span></div>
+              <div class="op-node" data-op-stage="5"><strong>Pack</strong><span>0 · 10000000 · 1000000</span><span>bfloat16 0x4040</span></div>
+              <div class="op-node result-node" data-op-stage="5"><strong>ACC / result</strong><span>3.0</span><span>result_ready ↑</span></div>
+            </div>
+          </div>
+          <div class="operation-readout" aria-live="polite">
+            <div class="operation-equation">1.0 + 2.0 = <span id="operation-result">…</span></div>
+            <div class="op-value"><b id="operation-stage-name">Unpack</b><code id="operation-detail">Split sign, exponent, and mantissa; restore each implicit leading 1.</code></div>
+            <div class="op-value"><b>Working exponent</b><code id="operation-exp">A=127 · B=128</code></div>
+            <div class="op-value"><b>Working significand</b><code id="operation-mant">1.0000000 · 1.0000000</code></div>
+            <div class="op-value"><b>Encoded word</b><code id="operation-word">A 0x3F80 · B 0x4000</code></div>
+          </div>
+        </div>
+        <p class="mobile-scroll-hint">Swipe the datapath sideways to follow every stage.</p>
+        <div class="stage-steps" aria-label="Operation stages">
+          <button class="stage-step" data-stage="0" aria-current="step">01 Unpack<small>S · E · M</small></button>
+          <button class="stage-step" data-stage="1">02 Align<small>shift A by 1</small></button>
+          <button class="stage-step" data-stage="2">03 Compute<small>add significands</small></button>
+          <button class="stage-step" data-stage="3">04 Normalize<small>leading 1</small></button>
+          <button class="stage-step" data-stage="4">05 Round<small>RNE · GRS 000</small></button>
+          <button class="stage-step" data-stage="5">06 Return<small>0x4040</small></button>
+        </div>
+      </div>
+
+      <div class="lab-view" id="view-waveform" role="tabpanel" aria-labelledby="tab-waveform" hidden>
+        <div class="lab-view-head">
+          <div>
+            <h4>Scrub the RTL trace</h4>
+            <p>The waveform comes from <code>test/docs_waveform_tb.v</code>: a simulated Mode-0 request using a 40 MHz core / 10 MHz SCK fixture. It sends ADD + 1.0 + 2.0 + CRC, then clocks status + result back over MISO and asserts the captured <code>0x4040</code>.</p>
+          </div>
+          <a class="lab-button" href="assets/waveforms/add_1_plus_2.vcd" download>Download VCD</a>
+        </div>
+        <div class="wave-shell">
+          <div class="wave-toolbar">
+            <div class="lab-tools">
+              <button class="lab-button primary" id="wave-play" type="button">Replay trace</button>
+              <button class="lab-button" id="wave-reset" type="button">Reset cursor</button>
+            </div>
+            <input class="wave-scrubber" id="wave-scrubber" type="range" min="0" max="8.21" value="0" step="0.005" aria-label="Waveform time in microseconds">
+            <span class="wave-time" id="wave-time">0.000 µs</span>
+          </div>
+          <div class="wave-scroll">
+            <svg class="wave-svg" id="wave-svg" viewBox="0 0 940 435" role="img" aria-labelledby="wave-title wave-desc">
+              <title id="wave-title">RTL waveform for one point zero plus two point zero</title>
+              <desc id="wave-desc">Clock, chip select, SPI clock, MOSI, MISO, FSM state, operands, accumulator, and returned result across a verified transaction.</desc>
+              <g id="wave-grid"></g>
+              <g id="wave-traces"></g>
+              <line class="wave-cursor" id="wave-cursor" x1="140" x2="140" y1="20" y2="410"></line>
+            </svg>
+          </div>
+          <div class="wave-readout" aria-live="polite">
+            <div><b>State</b><span id="wave-state">RESET</span></div>
+            <div><b>SPI byte</b><span id="wave-byte">—</span></div>
+            <div><b>Operands</b><span id="wave-operands">A 0x0000 · B 0x0000</span></div>
+            <div><b>Output</b><span id="wave-output">0x0000</span></div>
+          </div>
+        </div>
+        <p class="mobile-scroll-hint">Swipe the trace sideways to reach the execute and MISO readback windows.</p>
+        <p class="lab-note">Trace checkpoints: opcode latched at 1.025 µs · A complete at 2.625 µs · B complete at 3.425 µs · <code>result_ready</code> and ACC <code>0x4040</code> at 5.037 µs · MISO response <code>0x084040</code> captured at 8.110 µs. The browser view projects these checked VCD values into labeled lanes.</p>
+      </div>
+
+      <div class="lab-view" id="view-fsm" role="tabpanel" aria-labelledby="tab-fsm" hidden>
+        <div class="lab-view-head">
+          <div>
+            <h4>Replay the control journey</h4>
+            <p>Four visitor-facing phases expose what the compact RTL state loop is doing: receive a request, decode it, execute the datapath, then write the result back.</p>
+          </div>
+          <div class="lab-tools">
+            <button class="lab-button primary" id="fsm-play" type="button">Replay journey</button>
+            <button class="lab-button" id="fsm-next" type="button">Next state</button>
+          </div>
+        </div>
+        <div class="fsm-track" id="fsm-track" aria-label="Transaction state journey">
+          <div class="fsm-progress" id="fsm-progress"></div>
+          <button class="fsm-state" data-fsm-stage="0" aria-current="step"><b>Request</b><span>CS↓ · shift 48 bits · check CRC</span></button>
+          <button class="fsm-state" data-fsm-stage="1"><b>Decode</b><span>ADD · binary · latch A/B</span></button>
+          <button class="fsm-state" data-fsm-stage="2"><b>Execute</b><span>compute · ACC commit · ready pulse</span></button>
+          <button class="fsm-state" data-fsm-stage="3"><b>Writeback</b><span>MISO → 0x08 · 0x40 · 0x40</span></button>
+        </div>
+        <div class="fsm-detail" aria-live="polite">
+          <div>
+            <h5 id="fsm-title">Receive the request</h5>
+            <p id="fsm-copy">The synchronized SPI receiver shifts in command <code>0x08</code>, operands <code>0x3F80</code> and <code>0x4000</code>, then CRC <code>0x34</code>.</p>
+          </div>
+          <div class="fsm-registers">
+            <div><b>rtl state</b><span id="fsm-rtl-state">SPI 3'b001</span></div>
+            <div><b>result_ready</b><span id="fsm-busy">0</span></div>
+            <div><b>opcode</b><span id="fsm-opcode">000 · ADD</span></div>
+            <div><b>ACC</b><span id="fsm-acc">0x0000</span></div>
+          </div>
+        </div>
+        <p class="lab-note">The phase names above explain the transaction; the current RTL encodes them compactly as <code>IDLE → SPI → PROCESS → IDLE</code>. Select “Control FSM” in the gate view for the exact synthesized state logic.</p>
+      </div>
+    </div>
+    <figcaption><b>Interactive lab</b> — Generated schematics and simulation data are reproducible from repository RTL; explanatory phase names expand the compact current FSM without changing it.</figcaption>
+  </section>
+
+  <!-- ============ 19. OPEN ISSUES ============ -->
+  <section id="s19">
+    <div class="secnum">SECTION 19</div>
+    <h2>Known Limitations &amp; Roadmap</h2>
+    <p>Rev 0.5 distinguishes implemented behavior from work still needed for a defensible silicon sign-off.</p>
+    <table class="tbl">
+      <tr><th class="m">ID</th><th>Issue</th><th>Required resolution</th></tr>
+      <tr><td class="m">O1</td><td>Clock metadata conflict</td><td>Reconcile <code>info.yaml</code> at 50 MHz with the 35 ns hardening constraint using final STA.</td></tr>
+      <tr><td class="m">O2</td><td>No characterized SPI ceiling</td><td>Derive and test a conservative SCK limit across synchronization latency, duty-cycle variation, and process corners.</td></tr>
+      <tr><td class="m">O3</td><td>CRC failure does not block writeback</td><td>Gate execution or accumulator commit when <code>spi_error</code> is asserted.</td></tr>
+      <tr><td class="m">O4</td><td>MISO is always output-enabled</td><td>Document a dedicated bus requirement or make <code>uio_oe[2]</code> follow chip select.</td></tr>
+      <tr><td class="m">O5</td><td><code>ena</code> is ignored</td><td>Define and implement idle behavior when the Tiny Tapeout wrapper deselects the project.</td></tr>
+      <tr><td class="m">O6</td><td>Reduced floating-point semantics</td><td>Keep flush-to-zero and approximate division as explicit product behavior, or extend conformance and verification.</td></tr>
+      <tr><td class="m">O7</td><td>Physical evidence is not checked in</td><td>Archive named-run utilization, timing, power, DRC/LVS, and gate-level results.</td></tr>
+      <tr><td class="m">O8</td><td>Mixed-edge sequential paths</td><td>Review half-cycle timing paths and simplify edge usage if they limit closure or robustness.</td></tr>
+    </table>
+
+    <h4>Recommended release sequence</h4>
+    <ol>
+      <li>Run the complete RTL suite and the documentation waveform regression.</li>
+      <li>Harden on the intended <code>ttihp26b</code> environment and archive reports.</li>
+      <li>Resolve the clock and SCK operating point from STA, then update <code>info.yaml</code>.</li>
+      <li>Run gate-level tests against that exact netlist and complete physical prechecks.</li>
+      <li>Only then label the revision tapeout-ready or describe a completed tapeout.</li>
+    </ol>
+  </section>
+
+  <div class="footer">
+    FPU&#8209;130 · Design Specification Rev 0.5 · IHP SG13G2 / Tiny Tapeout · Updated 2026-08-23.<br>
+    Implementation source: RTL, cocotb tests, Tiny Tapeout metadata, and hardening configuration in this repository.
+  </div>
+
+</div>
+<script>
+
+(() => {
+  const lab = document.getElementById('transaction-lab');
+  if (!lab) return;
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tabs = [...lab.querySelectorAll('[role="tab"]')];
+  const panels = [...lab.querySelectorAll('[role="tabpanel"]')];
+
+  function selectTab(tab, moveFocus = true) {
+    tabs.forEach(item => {
+      const selected = item === tab;
+      item.setAttribute('aria-selected', selected);
+      item.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach(panel => { panel.hidden = panel.id !== tab.getAttribute('aria-controls'); });
+    if (moveFocus) tab.focus();
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectTab(tab, false));
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      let next = index;
+      if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      if (event.key === 'Home') next = 0;
+      if (event.key === 'End') next = tabs.length - 1;
+      selectTab(tabs[next]);
+    });
+  });
+
+  /* Grouped synthesis view and raw schematic switcher */
+  const moduleData = {
+    multiplier: {
+      src: 'src/Multiplier/dadda_multiplier.v',
+      image: 'assets/schematics/multiplier.svg',
+      alt: 'Synthesized gate-level schematic of the 8 by 8 Dadda multiplier',
+      rawDescription: 'Partial products feed full- and half-adder reduction stages, ending in two 16-bit factors.',
+      title: '8×8 Dadda multiplier: column reduction',
+      summary: 'The tree never forms one wide running sum. It compresses 64 partial-product bits into two carry-save rows for the final adder in fpu_core.v.',
+      facts: [
+        { label:'Bit products', value:'64 AND' },
+        { label:'Compressors', value:'35 FA · 7 HA' }
+      ],
+      stages: [
+        { title:'Partial-product plane', meta:'8 × 8 AND array', detail:'Every bit of a is ANDed with every bit of b, producing eight rows already aligned by binary weight.', signals:'a[7:0], b[7:0] → pp_0_0 … pp_7_7' },
+        { title:'Dadda 6→4 reduction', meta:'early column compression', detail:'The tallest weighted columns are compressed first. Full adders keep a sum in the current column and send a carry to the next weight.', signals:'pp_* → s6_* / c6_* → s4_* / c4_*' },
+        { title:'Dadda 4→3→2 reduction', meta:'late column compression', detail:'Successive full- and half-adder layers reduce every remaining column to at most two bits without propagating carry across the full word.', signals:'s4_*, c4_* → s3_*, c3_* → s2_*, c2_*' },
+        { title:'Carry-save rows', meta:'two 16-bit outputs', detail:'The module exposes the final sum and carry rows separately. Their carry-propagating addition happens at the surrounding FPU datapath boundary.', signals:'factor1[15:0], factor2[15:0] → factor1 + factor2', external:true }
+      ]
+    },
+    divider: {
+      src: 'src/Divider/dividerLUT.v',
+      image: 'assets/schematics/divider.svg',
+      alt: 'Synthesized logic schematic of the divider reciprocal lookup table',
+      rawDescription: 'A 7-bit significand index selects the 8-bit reciprocal approximation used by DIV.',
+      title: 'Divider front end: reciprocal selection',
+      summary: 'DIV is implemented as reciprocal lookup followed by multiplication. This module is the combinational lookup front end, not a stand-alone iterative divider.',
+      facts: [
+        { label:'Address', value:'7 bits' },
+        { label:'Table', value:'128 entries' },
+        { label:'Result', value:'8 bits' }
+      ],
+      stages: [
+        { title:'Form LUT index', meta:'fraction address', detail:'The divisor significand contributes its seven stored fraction bits as the lookup address; the implicit leading one is represented by the table definition.', signals:'index[6:0]' },
+        { title:'Decode 128 cases', meta:'combinational selection', detail:'The synthesized case statement becomes a decoder and mux network selecting one constant reciprocal approximation.', signals:'index[6:0] → one of 128 constants' },
+        { title:'Reciprocal estimate', meta:'Q0.8 approximation', detail:'The selected eight-bit value approximates the normalized reciprocal needed by the DIV datapath.', signals:'reciprocal[7:0]' },
+        { title:'Multiply and normalize', meta:'surrounding fpu_core', detail:'Outside dividerLUT, the numerator significand is multiplied by reciprocal, then exponent correction, normalization, and rounding produce bfloat16.', signals:'A significand × reciprocal → DIV result path', external:true }
+      ]
+    },
+    spi: {
+      src: 'src/SPI.v + src/misc.v',
+      image: 'assets/schematics/spi.svg',
+      alt: 'Synthesized gate-level schematic of the SPI receiver',
+      rawDescription: 'Input synchronizers, SCLK edge detection, shift register, byte counter, transmit counter, and CRC logic.',
+      title: 'SPI interface: clock-domain cleanup and serial movement',
+      summary: 'The system clock samples the external SPI pins. Clean edge pulses then drive parallel receive, serial transmit, counters, and CRC in one controlled clock domain.',
+      facts: [
+        { label:'Async inputs', value:'3 sync paths' },
+        { label:'RX width', value:'8 bits' },
+        { label:'TX width', value:'24 bits' }
+      ],
+      stages: [
+        { title:'Synchronize pins', meta:'MOSI · CS · SCLK', detail:'Three synchronizer instances bring asynchronous SPI pins into the internal clk domain before control logic consumes them.', signals:'mosi, cs, sclk → mosi_sync, cs_sync, sclk_sync' },
+        { title:'Detect sample edge', meta:'one-cycle pulse', detail:'A delayed SCLK sample is compared with sclk_sync to create the internal rising-edge enable used by all serial movement.', signals:'sclk_sync & ~FF3 → sclk_rising_edge' },
+        { title:'Shift RX and TX', meta:'shared edge enable', detail:'On each enabled edge while CS is active, MOSI enters shift_in_reg and the selected write_data bit drives MISO.', signals:'shift_in_reg[7:0] · write_data_inverted[23:0] · miso' },
+        { title:'Count boundaries', meta:'8-bit RX · 24-bit TX', detail:'Separate counters assert byte_ready after eight received bits and transmitted at the final writeback bit.', signals:'bit_count_in_byte[3:0] · out_bit_count[4:0]' },
+        { title:'Check frame CRC', meta:'residue 0x42', detail:'CRC_Eight advances with sampled MOSI. At frame_complete, the residue comparison latches the error flag.', signals:'crc_out[7:0] · frame_complete → error' }
+      ]
+    },
+    fsm: {
+      src: 'src/fsm.v',
+      image: 'assets/schematics/fsm.svg',
+      alt: 'Synthesized gate-level schematic of the compact control finite state machine',
+      rawDescription: 'The state register and optimized next-state muxing for IDLE, SPI, and PROCESS.',
+      title: 'Control FSM: three encoded states and their guards',
+      summary: 'A three-bit state register feeds combinational next-state decode. Each state holds until its single exit condition becomes true; input_data_ready is unused here and disappears after synthesis.',
+      facts: [
+        { label:'States', value:'3 encoded' },
+        { label:'Register', value:'3 DFF bits' }
+      ],
+      stages: [
+        { title:'IDLE · 3′b000', meta:'wait for frame start', detail:'Reset selects IDLE. The controller remains here while CS is high and enters SPI when synchronized CS goes low.', signals:'~rst_n → IDLE · ~cs_sync → SPI' },
+        { title:'SPI · 3′b001', meta:'receive request', detail:'The controller stays in SPI during the frame and leaves when fpu_pulse requests arithmetic execution.', signals:'fpu_pulse ? PROCESS : SPI' },
+        { title:'PROCESS · 3′b010', meta:'execute and write back', detail:'The controller holds PROCESS while the datapath works and returns to IDLE once result_ready is asserted.', signals:'result_ready ? IDLE : PROCESS' },
+        { title:'State register', meta:'posedge clk boundary', detail:'The three flip-flops capture next_state each system-clock edge; active-low reset synchronously restores IDLE in this RTL.', signals:'next_state[2:0] → state[2:0]', external:true }
+      ]
+    }
+  };
+  const gateGuided = document.getElementById('gate-guided');
+  const gateRaw = document.getElementById('gate-raw');
+  const gateGuideTitle = document.getElementById('gate-guide-title');
+  const gateGuideSummary = document.getElementById('gate-guide-summary');
+  const gateFacts = document.getElementById('gate-facts');
+  const gateFlow = document.getElementById('gate-flow');
+  const gateStageTitle = document.getElementById('gate-stage-title');
+  const gateStageDetail = document.getElementById('gate-stage-detail');
+  const gateStageSignals = document.getElementById('gate-stage-signals');
+  const schematicImage = document.getElementById('schematic-image');
+  const schematicSource = document.getElementById('schematic-source');
+  const schematicDescription = document.getElementById('schematic-description');
+  const schematicOpen = document.getElementById('schematic-open');
+  const schematicViewport = document.getElementById('schematic-viewport');
+  const defaultSchematicZoom = window.matchMedia('(max-width: 760px)').matches ? 175 : 100;
+  let schematicZoom = defaultSchematicZoom;
+
+  function setSchematicZoom(value) {
+    schematicZoom = Math.max(100, Math.min(600, value));
+    schematicImage.style.width = `${schematicZoom}%`;
+  }
+
+  function selectGateStage(data, stageIndex, buttons) {
+    const stage = data.stages[stageIndex];
+    buttons.forEach((button, index) => button.setAttribute('aria-current', index === stageIndex ? 'step' : 'false'));
+    gateStageTitle.textContent = stage.title;
+    gateStageDetail.textContent = stage.detail;
+    gateStageSignals.textContent = stage.signals;
+  }
+
+  function renderGateModule(moduleName) {
+    const data = moduleData[moduleName];
+    gateGuideTitle.textContent = data.title;
+    gateGuideSummary.textContent = data.summary;
+    schematicSource.textContent = data.src;
+    schematicImage.src = data.image;
+    schematicImage.alt = data.alt;
+    schematicDescription.textContent = data.rawDescription;
+    schematicOpen.href = data.image;
+
+    gateFacts.replaceChildren();
+    data.facts.forEach(fact => {
+      const wrapper = document.createElement('div');
+      const term = document.createElement('dt');
+      const value = document.createElement('dd');
+      term.textContent = fact.label;
+      value.textContent = fact.value;
+      wrapper.append(term, value);
+      gateFacts.append(wrapper);
+    });
+
+    gateFlow.replaceChildren();
+    gateFlow.style.setProperty('--stage-count', data.stages.length);
+    gateFlow.setAttribute('aria-label', `${data.title} structural stages`);
+    const stageButtons = data.stages.map((stage, index) => {
+      const button = document.createElement('button');
+      const number = document.createElement('span');
+      const title = document.createElement('strong');
+      const meta = document.createElement('small');
+      button.type = 'button';
+      button.className = `logic-stage${stage.external ? ' is-external' : ''}`;
+      number.className = 'logic-stage-index';
+      number.textContent = `STAGE ${String(index + 1).padStart(2, '0')}`;
+      title.textContent = stage.title;
+      meta.textContent = stage.meta;
+      button.append(number, title, meta);
+      button.addEventListener('click', () => selectGateStage(data, index, stageButtons));
+      gateFlow.append(button);
+      return button;
+    });
+    stageButtons.forEach((button, index) => {
+      button.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        let next = index;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + stageButtons.length) % stageButtons.length;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % stageButtons.length;
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = stageButtons.length - 1;
+        stageButtons[next].focus();
+        selectGateStage(data, next, stageButtons);
+      });
+    });
+    selectGateStage(data, 0, stageButtons);
+    setSchematicZoom(defaultSchematicZoom);
+    schematicViewport.scrollTo(0, 0);
+  }
+
+  lab.querySelectorAll('.module-button').forEach(button => {
+    button.addEventListener('click', () => {
+      lab.querySelectorAll('.module-button').forEach(item => item.setAttribute('aria-pressed', item === button));
+      renderGateModule(button.dataset.module);
+    });
+  });
+  lab.querySelectorAll('[data-gate-mode]').forEach(button => {
+    button.addEventListener('click', () => {
+      const showRaw = button.dataset.gateMode === 'raw';
+      lab.querySelectorAll('[data-gate-mode]').forEach(item => item.setAttribute('aria-pressed', item === button));
+      gateGuided.hidden = showRaw;
+      gateRaw.hidden = !showRaw;
+    });
+  });
+  lab.querySelectorAll('[data-zoom]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (button.dataset.zoom === 'fit') setSchematicZoom(100);
+      if (button.dataset.zoom === 'in') setSchematicZoom(schematicZoom + 75);
+      if (button.dataset.zoom === 'out') setSchematicZoom(schematicZoom - 75);
+    });
+  });
+  renderGateModule('multiplier');
+
+  /* Operation replay */
+  const operationStages = [
+    { name:'Unpack', detail:'Split sign, exponent, and mantissa; restore each implicit leading 1.', exp:'A=127 · B=128', mant:'1.0000000 · 1.0000000', word:'A 0x3F80 · B 0x4000', result:'…' },
+    { name:'Align exponents', detail:'B has the larger exponent, so A shifts right by one place.', exp:'common exponent = 128', mant:'0.1000000 · 1.0000000', word:'alignment shift = 1', result:'…' },
+    { name:'Compute', detail:'Add the aligned positive significands through the shared add/sub path.', exp:'working exponent = 128', mant:'0.1000000 + 1.0000000 = 1.1000000', word:'raw mantissa = 1.1000000', result:'…' },
+    { name:'Normalize', detail:'The sum already has a leading one, so no shift or exponent correction is needed.', exp:'normalized exponent = 128', mant:'1.1000000', word:'normalized · exact', result:'…' },
+    { name:'Round to nearest even', detail:'Guard, round, and sticky bits are all zero; the exact sum is unchanged.', exp:'final exponent = 128', mant:'GRS 000 · mantissa 1000000', word:'no rounding increment', result:'…' },
+    { name:'Pack and return', detail:'Reassemble sign, exponent, and stored mantissa; write the word into ACC.', exp:'10000000', mant:'1000000', word:'0 · 10000000 · 1000000 = 0x4040', result:'3.0' }
+  ];
+  let operationStage = 0;
+  let operationTimers = [];
+
+  function renderOperation(stage) {
+    operationStage = stage;
+    const data = operationStages[stage];
+    lab.querySelectorAll('[data-op-stage]').forEach(node => {
+      const nodeStage = Number(node.dataset.opStage);
+      node.classList.toggle('is-active', nodeStage === stage);
+      node.classList.toggle('is-done', nodeStage < stage);
+    });
+    lab.querySelectorAll('.stage-step').forEach(button => {
+      if (Number(button.dataset.stage) === stage) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    });
+    document.getElementById('operation-flow').style.transform = `scaleX(${stage / (operationStages.length - 1)})`;
+    document.getElementById('operation-stage-name').textContent = data.name;
+    document.getElementById('operation-detail').textContent = data.detail;
+    document.getElementById('operation-exp').textContent = data.exp;
+    document.getElementById('operation-mant').textContent = data.mant;
+    document.getElementById('operation-word').textContent = data.word;
+    document.getElementById('operation-result').textContent = data.result;
+  }
+
+  lab.querySelectorAll('.stage-step').forEach(button => button.addEventListener('click', () => {
+    operationTimers.forEach(clearTimeout);
+    renderOperation(Number(button.dataset.stage));
+  }));
+  document.getElementById('operation-next').addEventListener('click', () => renderOperation((operationStage + 1) % operationStages.length));
+  document.getElementById('operation-play').addEventListener('click', () => {
+    operationTimers.forEach(clearTimeout);
+    renderOperation(0);
+    if (reduceMotion) { renderOperation(operationStages.length - 1); return; }
+    operationTimers = operationStages.slice(1).map((_, index) => setTimeout(() => renderOperation(index + 1), (index + 1) * 820));
+  });
+  renderOperation(0);
+
+  /* Waveform renderer and scrubber */
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const waveGrid = document.getElementById('wave-grid');
+  const waveTraces = document.getElementById('wave-traces');
+  const waveCursor = document.getElementById('wave-cursor');
+  const waveScrubber = document.getElementById('wave-scrubber');
+  const waveTime = document.getElementById('wave-time');
+  const plotLeft = 140, plotWidth = 780, traceEnd = 8.21;
+  const wx = time => plotLeft + (Math.max(0, Math.min(traceEnd, time)) / traceEnd) * plotWidth;
+
+  function svgEl(name, attrs = {}, text = '') {
+    const element = document.createElementNS(svgNS, name);
+    Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, value));
+    if (text) element.textContent = text;
+    return element;
+  }
+
+  for (let time = 0; time <= 8; time += .5) {
+    const x = wx(time);
+    waveGrid.append(svgEl('line', { class:'wave-grid', x1:x, x2:x, y1:20, y2:390 }));
+    if (Number.isInteger(time)) waveGrid.append(svgEl('text', { class:'wave-label', x:x, y:405, 'text-anchor':'middle' }, `${time.toFixed(0)} µs`));
+  }
+  const laneY = { clk:40, cs:78, sck:116, mosi:154, miso:192, state:235, a:278, b:321, out:364 };
+  [['clk','core_clk'],['cs','CS_n'],['sck','SCK'],['mosi','MOSI'],['miso','MISO'],['state','state[2:0]'],['a','operand A'],['b','operand B'],['out','ACC / result']].forEach(([key, label]) => {
+    waveTraces.append(svgEl('text', { class:'wave-label', x:18, y:laneY[key] + 4 }, label));
+    waveTraces.append(svgEl('line', { class:'wave-grid', x1:plotLeft, x2:plotLeft + plotWidth, y1:laneY[key] + 16, y2:laneY[key] + 16 }));
+  });
+
+  function digitalPath(transitions, y) {
+    const high = y - 8, low = y + 8;
+    let current = transitions[0][1];
+    let path = `M ${wx(0)} ${current ? high : low}`;
+    transitions.slice(1).forEach(([time, value]) => {
+      path += ` H ${wx(time)} V ${value ? high : low}`;
+      current = value;
+    });
+    path += ` H ${wx(traceEnd)}`;
+    waveTraces.append(svgEl('path', { class:'wave-trace', d:path }));
+  }
+
+  const clkTransitions = [[0,0]];
+  for (let t = .0125, level = 1; t <= traceEnd; t += .0125, level = 1 - level) clkTransitions.push([t, level]);
+  digitalPath(clkTransitions, laneY.clk);
+  digitalPath([[0,1],[.16,0],[5.46,1],[5.61,0],[8.11,1]], laneY.cs);
+  const sckTransitions = [[0,0]];
+  for (let t = .21, level = 1; t <= 4.96; t += .05, level = 1 - level) sckTransitions.push([t, level]);
+  for (let t = 5.71, level = 1; t <= 8.11; t += .05, level = 1 - level) sckTransitions.push([t, level]);
+  digitalPath(sckTransitions, laneY.sck);
+  const requestBytes = [0x08,0x3F,0x80,0x40,0x00,0x34];
+  const mosiTransitions = [[0,0]];
+  let previousBit = 0;
+  requestBytes.forEach((byte, byteIndex) => {
+    for (let bitIndex = 0; bitIndex < 8; bitIndex++) {
+      const bit = (byte >> (7 - bitIndex)) & 1;
+      const t = .16 + (byteIndex * 8 + bitIndex) * .1;
+      if (bit !== previousBit) mosiTransitions.push([t, bit]);
+      previousBit = bit;
+    }
+  });
+  digitalPath(mosiTransitions, laneY.mosi);
+  const responseBytes = [0x08,0x40,0x40];
+  const misoTransitions = [[0,0]];
+  let previousMisoBit = 0;
+  responseBytes.forEach((byte, byteIndex) => {
+    for (let bitIndex = 0; bitIndex < 8; bitIndex++) {
+      const bit = (byte >> (7 - bitIndex)) & 1;
+      const t = 5.61 + (byteIndex * 8 + bitIndex) * .1;
+      if (bit !== previousMisoBit) misoTransitions.push([t, bit]);
+      previousMisoBit = bit;
+    }
+  });
+  digitalPath(misoTransitions, laneY.miso);
+
+  function drawBus(y, segments) {
+    segments.forEach(([start, end, label, accent = false]) => {
+      const x = wx(start), width = Math.max(2, wx(end) - x);
+      waveTraces.append(svgEl('rect', { class:'wave-bus', x, y:y-12, width, height:24, rx:4, fill:accent ? '#3A2418' : '#142532', stroke:accent ? '#FB923C' : '#496275' }));
+      if (width > 34) waveTraces.append(svgEl('text', { class:'wave-bus-text', x:x + width/2, y:y+4, 'text-anchor':'middle' }, label));
+    });
+  }
+  drawBus(laneY.state, [[0,.1,'RESET'],[.1,.212,'IDLE'],[.212,5.037,'SPI / REQUEST'],[5.037,5.062,'P'],[5.062,5.088,'I'],[5.088,8.21,'SPI / RESULT READ']]);
+  drawBus(laneY.a, [[0,1.825,'0x0000'],[1.825,2.625,'0x3F00 partial'],[2.625,8.21,'0x3F80 · 1.0']]);
+  drawBus(laneY.b, [[0,3.425,'0x0000'],[3.425,8.21,'0x4000 · 2.0']]);
+  drawBus(laneY.out, [[0,5.037,'0x0000'],[5.037,8.21,'0x4040 · 3.0',true]]);
+  waveTraces.append(svgEl('text', { class:'wave-event', x:wx(5.037)-5, y:22, 'text-anchor':'end' }, 'result_ready ↑'));
+  waveTraces.append(svgEl('text', { class:'wave-event', x:wx(8.11)-5, y:22, 'text-anchor':'end' }, 'MISO 0x084040 captured'));
+
+  function waveValues(time) {
+    let state = time < .1 ? 'RESET' : time < .212 ? 'IDLE' : time < 5.037 ? 'SPI · request' : time < 5.062 ? 'PROCESS' : time < 5.088 ? 'IDLE' : 'SPI · result read';
+    let byte = '—';
+    if (time >= .16 && time < 4.96) {
+      const index = Math.min(5, Math.floor((time - .16) / .8));
+      byte = ['0x08 · ADD','0x3F · A high','0x80 · A low','0x40 · B high','0x00 · B low','0x34 · CRC'][index];
+    } else if (time >= 5.61 && time < 8.11) {
+      const index = Math.min(2, Math.floor((time - 5.61) / .8));
+      byte = ['MISO 0x08 · status','MISO 0x40 · result high','MISO 0x40 · result low'][index];
+    }
+    const a = time < 1.825 ? '0x0000' : time < 2.625 ? '0x3F00…' : '0x3F80';
+    const b = time < 3.425 ? '0x0000' : '0x4000';
+    const out = time < 5.037 ? '0x0000' : time < 8.11 ? 'ACC 0x4040 · 3.0' : 'MISO 0x084040 captured';
+    return { state, byte, operands:`A ${a} · B ${b}`, out };
+  }
+
+  function setWaveTime(value) {
+    const time = Math.max(0, Math.min(traceEnd, Number(value)));
+    waveScrubber.value = time;
+    waveTime.textContent = `${time.toFixed(3)} µs`;
+    const x = wx(time);
+    waveCursor.setAttribute('x1', x);
+    waveCursor.setAttribute('x2', x);
+    const values = waveValues(time);
+    document.getElementById('wave-state').textContent = values.state;
+    document.getElementById('wave-byte').textContent = values.byte;
+    document.getElementById('wave-operands').textContent = values.operands;
+    document.getElementById('wave-output').textContent = values.out;
+  }
+  waveScrubber.addEventListener('input', event => setWaveTime(event.target.value));
+  document.getElementById('wave-reset').addEventListener('click', () => setWaveTime(0));
+  let waveAnimation = 0;
+  const wavePlay = document.getElementById('wave-play');
+  wavePlay.addEventListener('click', () => {
+    if (waveAnimation) {
+      cancelAnimationFrame(waveAnimation);
+      waveAnimation = 0;
+      wavePlay.textContent = 'Replay trace';
+      return;
+    }
+    if (reduceMotion) { setWaveTime(traceEnd); return; }
+    const start = performance.now();
+    wavePlay.textContent = 'Pause';
+    function frame(now) {
+      const progress = Math.min(1, (now - start) / 7600);
+      setWaveTime(progress * traceEnd);
+      if (progress < 1) waveAnimation = requestAnimationFrame(frame);
+      else { waveAnimation = 0; wavePlay.textContent = 'Replay trace'; }
+    }
+    waveAnimation = requestAnimationFrame(frame);
+  });
+  setWaveTime(0);
+
+  /* FSM journey */
+  const fsmStages = [
+    { title:'Receive the request', copy:'The synchronized SPI receiver shifts in command <code>0x08</code>, operands <code>0x3F80</code> and <code>0x4000</code>, then CRC <code>0x34</code>.', rtl:"SPI 3'b001", busy:'0', opcode:'000 · ADD', acc:'0x0000' },
+    { title:'Decode and latch', copy:'The command marks a binary ADD. The byte counter has assembled both 16-bit operands and the frame check has passed.', rtl:"SPI 3'b001", busy:'0', opcode:'000 · ADD', acc:'0x0000' },
+    { title:'Execute and commit on the same edge', copy:'The combinational FPU path aligns, adds, normalizes, and rounds. At 5.037 µs the PROCESS edge stores <code>0x4040</code> in ACC and pulses <code>result_ready</code>.', rtl:"PROCESS 3'b010", busy:'1 pulse', opcode:'000 · ADD', acc:'0x4040' },
+    { title:'Write back over SPI', copy:'The next edge returns the encoded FSM to IDLE and clears <code>result_ready</code>. A read frame then shifts <code>0x08 · 0x40 · 0x40</code> over MISO.', rtl:"IDLE → SPI", busy:'0', opcode:'000 · ADD', acc:'0x4040' }
+  ];
+  let fsmStage = 0;
+  let fsmTimers = [];
+  function renderFsm(stage) {
+    fsmStage = stage;
+    const data = fsmStages[stage];
+    lab.querySelectorAll('.fsm-state').forEach(button => {
+      const buttonStage = Number(button.dataset.fsmStage);
+      if (buttonStage === stage) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+      button.classList.toggle('is-past', buttonStage < stage);
+    });
+    document.getElementById('fsm-progress').style.transform = `scaleX(${stage / (fsmStages.length - 1)})`;
+    document.getElementById('fsm-title').textContent = data.title;
+    document.getElementById('fsm-copy').innerHTML = data.copy;
+    document.getElementById('fsm-rtl-state').textContent = data.rtl;
+    document.getElementById('fsm-busy').textContent = data.busy;
+    document.getElementById('fsm-opcode').textContent = data.opcode;
+    document.getElementById('fsm-acc').textContent = data.acc;
+  }
+  lab.querySelectorAll('.fsm-state').forEach(button => button.addEventListener('click', () => {
+    fsmTimers.forEach(clearTimeout);
+    renderFsm(Number(button.dataset.fsmStage));
+  }));
+  document.getElementById('fsm-next').addEventListener('click', () => renderFsm((fsmStage + 1) % fsmStages.length));
+  document.getElementById('fsm-play').addEventListener('click', () => {
+    fsmTimers.forEach(clearTimeout);
+    renderFsm(0);
+    if (reduceMotion) { renderFsm(fsmStages.length - 1); return; }
+    fsmTimers = fsmStages.slice(1).map((_, index) => setTimeout(() => renderFsm(index + 1), (index + 1) * 1050));
+  });
+  renderFsm(0);
+})();
+</script>
+</body>
+</html>

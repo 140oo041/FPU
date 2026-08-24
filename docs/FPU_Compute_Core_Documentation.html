@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>bfloat16 FPU — Compute Core Documentation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --ink:#14181F;
+    --paper:#FAFBFC;
+    --panel:#FFFFFF;
+    --teal:#0E7490;
+    --teal-soft:#CFF0F4;
+    --amber:#C2410C;      /* datapath accent, matches partner doc */
+    --amber-soft:#FBE6D8;
+    --slate:#334155;
+    --slate-soft:#E4E8EE;
+    --line:#E2E6EB;
+    --line-strong:#C7CDD6;
+    --muted:#64748B;
+    --grid:#EEF1F4;
+    --good:#15803D;
+    --warn:#B45309;
+    --bad:#B91C1C;
+    --mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+    --disp:'Space Grotesk','Inter',system-ui,sans-serif;
+    --body:'Inter',system-ui,-apple-system,sans-serif;
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:var(--body);font-size:16px;line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 28px 120px}
+
+  .mast{
+    border-bottom:2px solid var(--ink);
+    padding:46px 0 22px;margin-bottom:8px;
+  }
+  .mast .eyebrow{
+    font-family:var(--mono);font-size:12px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--amber);font-weight:600;
+  }
+  .mast h1{
+    font-family:var(--disp);font-weight:700;letter-spacing:-.02em;
+    font-size:clamp(34px,6vw,58px);line-height:1.02;margin:.18em 0 .12em;
+  }
+  .mast h1 .dim{color:var(--muted)}
+  .mast .sub{font-size:18px;color:var(--slate);max-width:62ch;margin:0}
+  .metarow{
+    display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:22px;
+    font-family:var(--mono);font-size:12px;
+  }
+  .chip{
+    border:1px solid var(--line-strong);border-radius:2px;padding:5px 10px;
+    background:var(--panel);color:var(--slate);
+  }
+  .chip b{color:var(--ink);font-weight:600}
+  .chip.amber{border-color:var(--amber);color:var(--amber);background:var(--amber-soft)}
+
+  .lead{font-size:17px;color:var(--slate);margin:20px 0 24px}
+
+  section{padding-top:54px;scroll-margin-top:20px}
+  .secnum{
+    font-family:var(--mono);font-size:13px;color:var(--amber);font-weight:600;
+    letter-spacing:.12em;
+  }
+  h2{
+    font-family:var(--disp);font-weight:600;letter-spacing:-.015em;
+    font-size:clamp(24px,3.6vw,34px);margin:.12em 0 .5em;line-height:1.08;
+    border-bottom:1px solid var(--line);padding-bottom:.34em;
+  }
+  h3{
+    font-family:var(--disp);font-weight:600;font-size:20px;
+    margin:1.8em 0 .5em;letter-spacing:-.01em;
+  }
+  h4{
+    font-family:var(--mono);font-size:13px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--muted);margin:1.5em 0 .4em;font-weight:600;
+  }
+  p{margin:.7em 0}
+  a{color:var(--teal)}
+  ul,ol{margin:.7em 0;padding-left:1.4em}
+  li{margin:.35em 0}
+  code{
+    font-family:var(--mono);background:var(--grid);border:1px solid var(--line);
+    border-radius:4px;padding:1px 6px;font-size:.92em;color:#9A3412;
+  }
+  strong{color:var(--ink)}
+
+  .toc{
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:20px 24px;margin:28px 0 8px;
+    column-count:2;column-gap:40px;
+  }
+  @media(max-width:640px){.toc{column-count:1}}
+  .toc a{
+    display:block;text-decoration:none;color:var(--slate);
+    font-size:14.5px;padding:5px 0;border-bottom:1px dotted var(--line);
+    break-inside:avoid;
+  }
+  .toc a:hover{color:var(--amber)}
+  .toc a .n{font-family:var(--mono);color:var(--amber);margin-right:10px;font-size:12px}
+
+  .note{
+    border-left:3px solid var(--line-strong);background:var(--panel);
+    padding:14px 18px;margin:18px 0;border-radius:0 6px 6px 0;font-size:15px;
+  }
+  .note .tag{
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    font-weight:600;display:block;margin-bottom:4px;
+  }
+  .note.decision{border-left-color:var(--amber);background:var(--amber-soft)}
+  .note.decision .tag{color:var(--amber)}
+  .note.fix{border-left-color:var(--teal);background:var(--teal-soft)}
+  .note.fix .tag{color:var(--teal)}
+  .note.open{border-left-color:var(--warn);background:#FDF6EC}
+  .note.open .tag{color:var(--warn)}
+  .note.bad{border-left-color:var(--bad);background:#FBEAEA}
+  .note.bad .tag{color:var(--bad)}
+
+  figure{margin:26px 0;}
+  .fig-frame{
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:22px;overflow-x:auto;
+  }
+  figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
+  figcaption{
+    font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-top:12px;
+    text-align:center;letter-spacing:.02em;
+  }
+  figcaption b{color:var(--amber);font-weight:600}
+
+  .tbl{width:100%;border-collapse:collapse;margin:20px 0;font-size:14.5px}
+  .tbl th,.tbl td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  .tbl th{
+    background:var(--slate);color:#fff;font-family:var(--mono);font-weight:500;
+    font-size:12.5px;letter-spacing:.03em;
+  }
+  .tbl tr:nth-child(even) td{background:#FAFBFC}
+  .tbl td.m,.tbl th.m{font-family:var(--mono)}
+  .tag-op{font-family:var(--mono);font-weight:600;color:var(--teal)}
+
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:20px 0}
+  .kv div{background:var(--panel);padding:12px 16px}
+  .kv .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .kv .val{font-family:var(--disp);font-size:19px;font-weight:600;margin-top:2px}
+  .kv .val small{font-size:13px;color:var(--muted);font-weight:400}
+
+  .stagelist{list-style:none;margin:20px 0;padding:0;counter-reset:stage}
+  .stagelist li{
+    counter-increment:stage;position:relative;padding:10px 0 10px 46px;
+    border-left:2px solid var(--line);margin-left:14px;
+  }
+  .stagelist li:last-child{border-left:2px solid transparent}
+  .stagelist li::before{
+    content:counter(stage);position:absolute;left:-15px;top:8px;
+    width:28px;height:28px;border-radius:50%;background:var(--amber);color:#fff;
+    font-family:var(--mono);font-size:13px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .stagelist b{display:block;font-family:var(--disp);font-size:15.5px;margin-bottom:2px}
+
+  .stage-head{margin-top:3em;padding-top:20px;border-top:3px solid var(--amber)}
+  .stage-head .eyebrow{
+    font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);font-weight:600;display:block;margin-bottom:6px;
+  }
+  .stage-head h3{margin:0 0 .5em}
+
+  .substage{margin-top:2.4em;padding-left:16px;border-left:3px solid var(--teal-soft)}
+  .substage .eyebrow{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--teal);font-weight:600;display:block;margin-bottom:4px;
+  }
+  .substage h4{margin:0 0 .5em;font-size:16px;color:var(--ink);text-transform:none;letter-spacing:-.005em}
+
+  hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+  .footer{margin-top:80px;padding-top:24px;border-top:2px solid var(--ink);font-family:var(--mono);font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ MASTHEAD ============ -->
+  <header class="mast">
+    <div class="eyebrow">Tiny Tapeout · IHP SG13G2 130nm · Digital ASIC · Compute Core</div>
+    <h1>bfloat16 FPU <span class="dim">/ compute core</span></h1>
+    <p class="sub">Single-cycle bfloat16 arithmetic datapath supporting ADD, SUB, MUL, DIV, NEG, ABS, SLT, and NOP, fabricated on a Tiny Tapeout IHP SG13G2 130nm tile.</p>
+    <p style="font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:.6em 0 0">Authored by Yogith Loganathan &middot; documentation assistance from Claude AI</p>
+    <div class="metarow">
+      <span class="chip">Scope <b>Compute core microarchitecture</b></span>
+      <span class="chip">Target <b>IHP SG13G2 130nm · 2 tiles</b></span>
+      <span class="chip">Timing <b>35 ns period (~28.6 MHz)</b></span>
+      <span class="chip amber">Status: Post-tapeout — documentation complete</span>
+    </div>
+  </header>
+
+  <p class="lead">This document covers the microarchitecture of the arithmetic compute core: operand unpacking, sign resolution, the Add/Sub and Mul/Div datapaths, normalization, rounding, and final result selection. A companion module, owned by a project partner, handles host-facing I/O and is documented separately — the boundary between the two is the plain operand/opcode/result interface described in §2. Design rationale is called out inline as <strong>Design Notes</strong> (why a choice was made), <strong>Verification Findings</strong> (bugs caught and fixed during regression), and flagged directly wherever a section is still in progress.</p>
+
+  <!-- ============ TOC ============ -->
+  <nav class="toc">
+    <a href="#s1"><span class="n">1</span>Introduction &amp; Scope</a>
+    <a href="#s2"><span class="n">2</span>Interface Overview</a>
+    <a href="#s3"><span class="n">3</span>Number Format &amp; Precision</a>
+    <a href="#s4"><span class="n">4</span>Instruction Set</a>
+    <a href="#s5"><span class="n">5</span>Microarchitecture Overview</a>
+    <a href="#s6"><span class="n">6</span>Datapath Microarchitecture</a>
+    <a href="#s7"><span class="n">7</span>Design Notes &amp; Verification Findings</a>
+    <a href="#s8"><span class="n">8</span>Limitations</a>
+    <a href="#s9"><span class="n">9</span>Verification</a>
+  </nav>
+
+  <!-- ============ 1. INTRO ============ -->
+  <section id="s1">
+    <div class="secnum">SECTION 01</div>
+    <h2>Introduction &amp; Scope</h2>
+    <p>This document describes the microarchitecture of the arithmetic compute core of a bfloat16 floating-point unit, fabricated as part of a two-person Tiny Tapeout project on the IHP SG13G2 130nm open-source BiCMOS process. The design targets a 2-tile footprint and closes timing at a 35&nbsp;ns clock period (~28.6&nbsp;MHz), operating as a fully combinational, single-cycle datapath — every supported operation completes in one clock edge, with no internal iteration or multi-cycle sequencing.</p>
+
+    <h4>Goals</h4>
+    <ul>
+      <li><strong>Minimize gate count under a hard area budget.</strong> A Tiny Tapeout tile is a small, fixed silicon allocation shared across many independent shuttle projects, so area efficiency is a first-order constraint, not a late optimization pass.</li>
+      <li><strong>Maximize hardware reuse across operations.</strong> Rather than four independent arithmetic units, Compute collapses to two lanes (Add/Sub, Mul/Div), with a single shared Normalize/Round path consumed by all four arithmetic operations.</li>
+      <li><strong>Stay single-cycle.</strong> No iterative refinement, no multi-cycle sequencing — every design tradeoff in this document (see §8, Limitations) is made in service of this constraint.</li>
+    </ul>
+
+    <h4>Scope of this document</h4>
+    <p>This is a microarchitecture-level specification: it describes the internal block structure, data flow, and design rationale of the compute datapath in enough detail to check against the RTL. It does <em>not</em> cover the host-facing communication protocol, pin mapping, or physical implementation (floorplan, place-and-route) — those belong to the I/O module's own documentation, developed and maintained separately.</p>
+  </section>
+
+  <!-- ============ 2. INTERFACE ============ -->
+  <section id="s2">
+    <div class="secnum">SECTION 02</div>
+    <h2>Interface Overview</h2>
+    <p>The compute core exposes a simple, single-cycle interface. Two 16-bit bfloat16 operands and a 3-bit opcode are presented as inputs; a 16-bit result and three status flags are produced combinationally on the same cycle.</p>
+
+    <div class="fig-frame" style="font-family:var(--mono);font-size:13.5px;line-height:1.7;color:var(--slate)">
+input&nbsp;&nbsp;wire&nbsp;[15:0]&nbsp;A,&nbsp;B,<br>
+input&nbsp;&nbsp;wire&nbsp;[2:0]&nbsp;&nbsp;op,<br>
+output&nbsp;reg&nbsp;&nbsp;[15:0]&nbsp;result,<br>
+output&nbsp;reg&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;accumulate_enable,<br>
+output&nbsp;wire&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;flag_NAN,&nbsp;flag_overflow,&nbsp;flag_underflow
+    </div>
+
+    <table class="tbl">
+      <tr><th>Signal</th><th>Direction</th><th>Description</th></tr>
+      <tr><td class="m">A, B</td><td>Input</td><td>bfloat16 operands. In accumulate mode, A is overridden by the previous cycle's result rather than the driven value.</td></tr>
+      <tr><td class="m">op</td><td>Input</td><td>3-bit opcode selecting the operation (§4).</td></tr>
+      <tr><td class="m">result</td><td>Output</td><td>16-bit bfloat16 result of the selected operation.</td></tr>
+      <tr><td class="m">accumulate_enable</td><td>Output</td><td>Deasserted only for NOP or an unrecognized opcode, indicating the accumulator should hold its previous value rather than latch a new result.</td></tr>
+      <tr><td class="m">flag_NAN</td><td>Output</td><td>Set when the operation produced an invalid (NaN) result.</td></tr>
+      <tr><td class="m">flag_overflow</td><td>Output</td><td>Set when the result's true magnitude exceeds the representable range.</td></tr>
+      <tr><td class="m">flag_underflow</td><td>Output</td><td>Set when the result's true magnitude falls below the smallest representable value.</td></tr>
+    </table>
+
+    <p>Because <code>op</code> is only 3 bits wide — matching all eight supported operations exactly — and <code>A</code>/<code>B</code>/<code>result</code> are plain bfloat16 fields with no additional framing, this interface is intentionally minimal. Packetization, addressing, and any host-side protocol wrapping this core for external communication are the responsibility of the I/O module and documented there.</p>
+
+    <h3>2.1 Module Boundary: fpu_core vs. fpu_system</h3>
+    <p>The signals above belong to <code>fpu_core</code> — the purely combinational module this entire document describes. In practice, <code>fpu_core</code> is not what the I/O module talks to directly. It's instantiated inside a thin sequential wrapper, <code>fpu_system</code>, which owns the clock, reset, the accumulator register, and a simple ready/valid-style handshake. <code>fpu_system</code> is the actual top-level boundary between this compute core and the I/O side of the design.</p>
+
+    <div class="fig-frame" style="font-family:var(--mono);font-size:13.5px;line-height:1.7;color:var(--slate)">
+input&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;clk,&nbsp;reset_n,&nbsp;data_ready,<br>
+input&nbsp;&nbsp;wire&nbsp;[15:0]&nbsp;A,&nbsp;B,<br>
+input&nbsp;&nbsp;wire&nbsp;[2:0]&nbsp;&nbsp;op,<br>
+input&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;acc,<br>
+output&nbsp;reg&nbsp;&nbsp;[15:0]&nbsp;accumulate_register,<br>
+output&nbsp;reg&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;result_ready,<br>
+output&nbsp;reg&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;flag_NAN,&nbsp;flag_overflow,&nbsp;flag_underflow
+    </div>
+
+    <table class="tbl">
+      <tr><th>Signal</th><th>Direction</th><th>Description</th></tr>
+      <tr><td class="m">clk, reset_n</td><td>Input</td><td>System clock and active-low asynchronous reset. Not present on <code>fpu_core</code>, which has no state of its own.</td></tr>
+      <tr><td class="m">data_ready</td><td>Input</td><td>Asserted by the I/O side to indicate <code>A</code>, <code>B</code>, <code>op</code>, and <code>acc</code> are valid and should be latched this cycle.</td></tr>
+      <tr><td class="m">acc</td><td>Input</td><td>Accumulate-mode select. When asserted, <code>fpu_core</code>'s A input is driven from <code>accumulate_register</code> instead of the system's <code>A</code> port (see mux below).</td></tr>
+      <tr><td class="m">accumulate_register</td><td>Output</td><td>The registered accumulator. This is the actual storage referenced as "the previous result" throughout §4–§6; it lives in <code>fpu_system</code>, not in the combinational core.</td></tr>
+      <tr><td class="m">result_ready</td><td>Output</td><td>Registered one cycle after <code>data_ready</code>; indicates <code>accumulate_register</code> and the flag outputs are valid for this transaction.</td></tr>
+      <tr><td class="m">flag_NAN, flag_overflow, flag_underflow</td><td>Output</td><td>Registered copies of <code>fpu_core</code>'s combinational flags, latched on the same cycle as the result.</td></tr>
+    </table>
+
+    <p>Internally, <code>fpu_system</code> does three things around the core:</p>
+    <ul>
+      <li><strong>Accumulate mux.</strong> <code>input_a = acc ? accumulate_register : A</code> — this is the actual mechanism behind the "A is overridden in accumulate mode" behavior mentioned throughout this document. The mux sits outside <code>fpu_core</code> entirely; the core always just sees whatever arrives on its own <code>A</code> port.</li>
+      <li><strong>Register and flag latching.</strong> On a clock edge with <code>data_ready</code> asserted, <code>fpu_core</code> computes <code>datapath_result</code> combinationally within that same cycle. If <code>accumulate_register_enable</code> (the core's <code>accumulate_enable</code> output) is set, <code>accumulate_register</code> latches <code>datapath_result</code> on that edge; regardless, the three flag outputs latch the core's flags every time <code>data_ready</code> is asserted, and <code>result_ready</code> is asserted the following cycle.</li>
+      <li><strong>Reset.</strong> On <code>!reset_n</code>, <code>accumulate_register</code>, <code>result_ready</code>, and all three flags clear to 0. <code>fpu_core</code> itself has no reset, since it holds no state.</li>
+    </ul>
+
+    <div class="note decision">
+      <span class="tag">Design Note — where the one-cycle latency comes from</span>
+      <code>fpu_core</code> is combinational and produces a result within the same cycle its inputs change, exactly as described throughout this document. The one-cycle latency an external observer sees between <code>data_ready</code> and <code>result_ready</code> comes entirely from <code>fpu_system</code>'s register stage, not from the core itself. This distinction matters for the I/O module's timing: it should treat <code>fpu_system</code>, not <code>fpu_core</code>, as the unit with a defined latency and handshake.
+    </div>
+  </section>
+
+  <!-- ============ 3. NUMBER FORMAT ============ -->
+  <section id="s3">
+    <div class="secnum">SECTION 03</div>
+    <h2>Number Format &amp; Precision</h2>
+    <p>Every operand and result is a bfloat16 value: 1 sign bit, an 8-bit exponent (bias 127, matching IEEE-754 single precision), and a 7-bit mantissa with an implicit leading 1 for normal values. Because these fields are exactly the upper 16 bits of an fp32 value, bfloat16 shares fp32's full exponent range — and therefore its dynamic range — at the cost of carrying far less mantissa precision: roughly 2–3 decimal digits, versus fp32's 7–8.</p>
+
+    <figure>
+      <div class="fig-frame">
+        <svg viewBox="0 0 660 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Mono, monospace">
+          <g font-size="11" fill="#64748B" text-anchor="middle">
+            <text x="61" y="28">15</text><text x="97" y="28">14</text><text x="133" y="28">13</text><text x="169" y="28">12</text>
+            <text x="205" y="28">11</text><text x="241" y="28">10</text><text x="277" y="28">9</text><text x="313" y="28">8</text>
+            <text x="349" y="28">7</text><text x="385" y="28">6</text><text x="421" y="28">5</text><text x="457" y="28">4</text>
+            <text x="493" y="28">3</text><text x="529" y="28">2</text><text x="565" y="28">1</text><text x="601" y="28">0</text>
+          </g>
+          <rect x="44" y="34" width="34" height="50" rx="3" fill="#FBE6D8" stroke="#C2410C" stroke-width="1"/>
+          <g fill="#E4E8EE" stroke="#334155" stroke-width="0.5">
+            <rect x="80" y="34" width="34" height="50" rx="3"/><rect x="116" y="34" width="34" height="50" rx="3"/>
+            <rect x="152" y="34" width="34" height="50" rx="3"/><rect x="188" y="34" width="34" height="50" rx="3"/>
+            <rect x="224" y="34" width="34" height="50" rx="3"/><rect x="260" y="34" width="34" height="50" rx="3"/>
+            <rect x="296" y="34" width="34" height="50" rx="3"/><rect x="332" y="34" width="34" height="50" rx="3"/>
+          </g>
+          <g fill="#CFF0F4" stroke="#0E7490" stroke-width="0.5">
+            <rect x="368" y="34" width="34" height="50" rx="3"/><rect x="404" y="34" width="34" height="50" rx="3"/>
+            <rect x="440" y="34" width="34" height="50" rx="3"/><rect x="476" y="34" width="34" height="50" rx="3"/>
+            <rect x="512" y="34" width="34" height="50" rx="3"/><rect x="548" y="34" width="34" height="50" rx="3"/>
+            <rect x="584" y="34" width="34" height="50" rx="3"/>
+          </g>
+          <g text-anchor="middle" font-weight="600">
+            <text x="61" y="63" font-size="14" fill="#C2410C">S</text>
+            <text x="205" y="63" font-size="13" fill="#334155">exponent (8)</text>
+            <text x="493" y="63" font-size="13" fill="#0E7490">mantissa (7)</text>
+          </g>
+          <g font-size="11" fill="#64748B" text-anchor="middle">
+            <text x="330" y="118">implicit leading 1 restored for normal values during Unpack (§6.1)</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption><b>Fig 3.1</b> — bfloat16 field layout. Sign[15], exponent[14:7], mantissa[6:0].</figcaption>
+    </figure>
+
+    <h3>3.1 Unit in the Last Place (ULP)</h3>
+    <p>A ULP is the gap between two adjacent representable values at a given magnitude. Because bfloat16 stores a fixed number of mantissa bits, this gap is not constant in absolute terms — it scales with the exponent. For a normalized value with true (unbiased) exponent <code>e</code>, one ULP corresponds to a step of <code>2^(e-7)</code>, since the mantissa carries 7 explicit bits below the implicit leading 1. The defining behavior is that <strong>the gap doubles at every power of two</strong>: near 1.0, adjacent grid points are roughly 0.0078 apart; near 256, they're 2 apart; near 65,536, they're 512 apart. Relative precision, however, stays roughly constant across the whole range, at about 1 part in 128–256.</p>
+
+    <div class="kv">
+      <div><div class="lbl">Machine epsilon</div><div class="val">2⁻⁷ ≈ 0.0078 <small>ulp(1.0)</small></div></div>
+      <div><div class="lbl">Unit roundoff</div><div class="val">2⁻⁸ ≈ 0.0039 <small>max RNE relative error</small></div></div>
+      <div><div class="lbl">Faithful rounding</div><div class="val">±1 ULP <small>see §8</small></div></div>
+    </div>
+
+    <p>ULP is the yardstick used throughout this document to describe rounding accuracy. A result described as <strong>correctly rounded</strong> lands on the nearest representable grid point in every case; a result described as <strong>faithfully rounded</strong> is guaranteed to land on one of the two grid points immediately adjacent to the true value, but not necessarily the nearer one — a weaker, but still tightly bounded, guarantee. This distinction matters directly for §8, where division's accuracy is characterized.</p>
+
+    <div class="note decision">
+      <span class="tag">Design Note — precision at scale</span>
+      Because ULP grows with magnitude, precision loss can be significant when combining values of very different scale — a small addend can round away entirely once it falls below half a ULP of a much larger accumulated value. This is an inherent property of any fixed-mantissa floating-point format, not specific to this implementation, and is the same swamping behavior that affects fp32 and fp64 accumulation at their own precisions.
+    </div>
+  </section>
+
+  <!-- ============ 4. INSTRUCTION SET ============ -->
+  <section id="s4">
+    <div class="secnum">SECTION 04</div>
+    <h2>Instruction Set</h2>
+    <p>The 3-bit opcode selects one of eight operations. All eight complete in a single cycle. Two conceptual operands are always available to the datapath — A (or the previous result, in accumulate mode) and B — though unary operations (NEG, ABS) only consume A, and NOP consumes neither.</p>
+
+    <table class="tbl">
+      <tr><th>Opcode</th><th>Mnemonic</th><th>Result</th><th>Notes</th></tr>
+      <tr><td class="m">000</td><td class="tag-op">ADD</td><td class="m">A + B</td><td>Exponents aligned, mantissas combined, result normalized and rounded to nearest-even.</td></tr>
+      <tr><td class="m">001</td><td class="tag-op">SUB</td><td class="m">A − B</td><td>Shares the Add/Sub datapath; effective operation resolved from operand signs, not opcode alone (§6.3.2).</td></tr>
+      <tr><td class="m">010</td><td class="tag-op">MUL</td><td class="m">A × B</td><td>Exponents added (bias-corrected); mantissas multiplied via an 8×8 Dadda-tree multiplier (§6.3.3).</td></tr>
+      <tr><td class="m">011</td><td class="tag-op">DIV</td><td class="m">A ÷ B</td><td>Exponents subtracted (bias-corrected); reciprocal of B from a lookup table, multiplied through the same Dadda tree used for MUL. Faithfully rounded, not correctly rounded (§8).</td></tr>
+      <tr><td class="m">100</td><td class="tag-op">NEG</td><td class="m">−A</td><td>Unary; sign bit of A inverted. No rounding or exception handling.</td></tr>
+      <tr><td class="m">101</td><td class="tag-op">ABS</td><td class="m">|A|</td><td>Unary; sign bit of A forced to 0.</td></tr>
+      <tr><td class="m">110</td><td class="tag-op">SLT</td><td class="m">(A&lt;B) ? 1.0 : 0.0</td><td>Set-less-than; result encoded as bfloat16 1.0 (0x3F80) or +0.0 (0x0000) so it can feed directly back into arithmetic in accumulate mode.</td></tr>
+      <tr><td class="m">111</td><td class="tag-op">NOP</td><td class="m">unchanged</td><td>The only operation that does not enable a new result to be latched; <code>accumulate_enable</code> is deasserted.</td></tr>
+    </table>
+
+    <p>ADD, SUB, MUL, and DIV are referred to as the <strong>arithmetic operations</strong> throughout this document, since they are the only operations that can raise the overflow, underflow, or NaN flags — NEG, ABS, SLT, and NOP are pure bit manipulations or comparisons with no rounding or range concerns of their own.</p>
+  </section>
+
+  <!-- ============ 5. MICROARCHITECTURE OVERVIEW ============ -->
+  <section id="s5">
+    <div class="secnum">SECTION 05</div>
+    <h2>Microarchitecture Overview</h2>
+    <p>The compute core is organized as a fixed sequence of combinational stages, each consuming the previous stage's output. This structure keeps the design fully single-cycle while sharing hardware aggressively across operations: rather than four independent arithmetic units, Compute collapses to two lanes (Add/Sub, Mul/Div), and Normalize/Round is a single shared datapath consumed by all four arithmetic operations.</p>
+
+    <ol class="stagelist">
+      <li><b>Unpack</b> Splits operands into sign, exponent, and mantissa fields; generates special-value flags. <a href="#s6-1">§6.1</a></li>
+      <li><b>Sign Generation</b> Resolves the result's sign bit ahead of the magnitude computation. <a href="#s6-2">§6.2</a></li>
+      <li><b>Compute</b> Two parallel lanes producing raw (pre-normalized, pre-rounded) mantissa and exponent results: Add/Sub and Mul/Div. Internally five sub-blocks (alignment, mantissa/exponent calc, Dadda multiplier, reciprocal LUT). <a href="#s6-3">§6.3</a></li>
+      <li><b>Normalize &amp; Round</b> Re-establishes canonical <code>1.mantissa × 2^exponent</code> form on the muxed Compute output, then applies round-to-nearest-even and resolves post-round renormalization. <a href="#s6-4">§6.4</a></li>
+      <li><b>Final Mux</b> Selects the final result by opcode and applies special-case overrides for infinities, zeros, and NaN. <a href="#s6-5">§6.5</a></li>
+    </ol>
+
+    <p>The accumulator register that holds the previous result is external to this datapath; the core only produces <code>accumulate_enable</code> to indicate whether that register should latch the new result.</p>
+  </section>
+
+  <!-- ============ 6. DATAPATH ============ -->
+  <section id="s6">
+    <div class="secnum">SECTION 06</div>
+    <h2>Datapath Microarchitecture</h2>
+
+    <div class="stage-head">
+    <span class="eyebrow">Datapath Stage 1</span>
+    <h3 id="s6-1">6.1 Unpack</h3>
+    </div>
+    <p>The first stage unpacks the input operands. Each operand is split into its constituent fields: a 1-bit sign, an 8-bit exponent, and a 7-bit mantissa. An implicit bit is also generated for each mantissa, computed as the OR-reduction of the exponent bits. This differentiates normal operands (implicit 1) from zero/subnormal operands (implicit 0), preventing the datapath from treating a zero-exponent input as having an implied leading 1.</p>
+
+    <h4>Flag generation</h4>
+    <p>From the unpacked fields, the following flags are generated:</p>
+    <ul>
+      <li><strong>Zero detection:</strong> <code>A_is_zero</code>, <code>B_is_zero</code>, <code>either_zero</code>, <code>both_zero</code> — indicate whether operand A is zero, operand B is zero, at least one operand is zero, or both operands are zero, respectively.</li>
+      <li><strong>Infinity detection:</strong> the same four-flag pattern (<code>A_is_inf</code>, <code>B_is_inf</code>, <code>either_inf</code>, <code>both_inf</code>).</li>
+      <li><strong>NaN detection:</strong> the same pattern, minus <code>both_NaN</code>, which isn't needed by any downstream logic.</li>
+      <li><strong>Divide-by-zero:</strong> <code>flag_div_by_zero</code> is set for <code>x / 0</code> where <code>x ≠ 0</code>.</li>
+      <li><strong>Invalid-operation NaN:</strong> <code>raw_NaN</code> is set whenever the operation would produce a NaN result — this includes NaN operands, ∞/∞, 0/0, 0 × ∞, ∞ × 0, and ∞ + (−∞) / ∞ − ∞.</li>
+    </ul>
+
+    <h4>Magnitude comparison</h4>
+    <p>The comparison logic compares operand magnitudes only (exponent and mantissa fields), independent of sign. It generates two flags: <code>a_greater</code>, set when the magnitude of A is strictly greater than the magnitude of B, and <code>a_b_equal</code>, set when the magnitudes are equal. Sign is not considered at this stage; any sign-dependent logic (e.g., for subtraction or comparison opcodes like SLT) is resolved downstream using these magnitude flags in combination with the sign bits.</p>
+
+    <div class="stage-head">
+    <span class="eyebrow">Datapath Stage 2</span>
+    <h3 id="s6-2">6.2 Sign Generation</h3>
+    </div>
+    <p>Sign generation resolves the output sign bit using the operand sign bits, the <code>a_greater</code> and <code>a_b_equal</code> magnitude flags from Unpack, and the current opcode. For MUL/DIV, the sign is a simple XOR of the two operand sign bits, reflecting standard multiplicative sign rules.</p>
+    <p>For ADD/SUB, sign resolution depends on operand signs, opcode, and relative magnitude together:</p>
+
+    <table class="tbl">
+      <tr><th>Signs</th><th>Opcode</th><th>Result sign</th></tr>
+      <tr><td>Equal</td><td class="m">ADD</td><td>Sign of A</td></tr>
+      <tr><td>Equal</td><td class="m">SUB</td><td>Sign of A if <code>a_greater</code>; complement of B's sign if not; 0 if <code>a_b_equal</code></td></tr>
+      <tr><td>Not equal</td><td class="m">ADD</td><td>Sign of the larger-magnitude operand; 0 if <code>a_b_equal</code></td></tr>
+      <tr><td>Not equal</td><td class="m">SUB</td><td>Sign of A</td></tr>
+    </table>
+
+    <p>The Equal/SUB case is worth walking through: if A and B share a sign and A's magnitude is larger, the result naturally takes A's sign. If B's magnitude is larger instead, the result's sign flips relative to B's original sign — physically, because subtracting a larger same-signed value from a smaller one produces a result of opposite polarity from the smaller operand's own sign, which is exactly what the complement captures.</p>
+    <p>For the remaining opcodes: NEG inverts A's sign; ABS forces sign to 0; SLT forces sign to 0 (its result is always a non-negative encoded flag); NOP forces sign to 0 as a don't-care, since the previous accumulator value is held regardless of what this stage computes.</p>
+
+    <div class="stage-head">
+    <span class="eyebrow">Datapath Stage 3</span>
+    <h3 id="s6-3">6.3 Compute</h3>
+    </div>
+    <p>For all arithmetic operations, the exponent and mantissa results are first computed into raw variables — meaning pre-rounded and pre-normalized — before being muxed based on the operation. This is the area-saving structure introduced in §5: rather than four separate arithmetic datapaths, Compute collapses to two parallel lanes, Add/Sub and Mul/Div, with Round/Normalize shared downstream across all four operations. Each lane's internal sub-blocks are broken out below.</p>
+
+    <div class="substage">
+    <span class="eyebrow">Compute &middot; Add/Sub Lane</span>
+    <h4>6.3.1 Add/Sub Alignment</h4>
+    </div>
+    <p>Since bfloat16 separates the exponent from the mantissa, addition and subtraction require the operands' binary points to be aligned before the mantissas can be combined. This is done by finding whichever operand has the smaller exponent and right-shifting its mantissa. Each right shift halves the mantissa's value, so to keep the operand's actual value unchanged, the exponent must be incremented correspondingly. In practice, this is done in a single shift by the full exponent difference rather than iteratively.</p>
+    <p>The alignment shifter takes an 8-bit mantissa and a 4-bit shift amount as inputs, and produces an 8-bit aligned mantissa along with the Guard, Round, and Sticky (GRS) bits. The shift amount is the difference between the exponents of the larger and smaller operands, saturated to a maximum of 15.</p>
+    <p>For shift amounts less than 10, the mantissa is zero-padded to 17 bits and shifted right by the shift amount; the top 8 bits become the aligned mantissa, bit 8 becomes Guard, bit 7 becomes Round, and Sticky is the OR-reduction of the remaining 7 low bits. For shift amounts of 10 or greater, the aligned mantissa, Guard, and Round are all guaranteed to be zero — an 8-bit mantissa shifted by 10 or more has no bits remaining above the Round position — so the mantissa output is forced to zero and Sticky becomes the OR-reduction of the entire original mantissa.</p>
+
+    <div class="note fix">
+      <span class="tag">Verification Finding — alignment shifter flush threshold</span>
+      The 17-bit padding width and shift-amount-10 flush threshold were sized deliberately: with an 8-bit mantissa, Guard remains meaningful through a shift of 8, and Round through a shift of 9, so a narrower register or an earlier flush threshold silently drops real rounding information at that boundary. An earlier revision used a 15-bit register with a flush threshold of 8, which a cocotb regression against the Python golden model (§9.1) caught as a 1-ULP rounding mismatch on an ADD vector whose operand exponents differed by exactly 8.
+    </div>
+
+    <div class="substage">
+    <span class="eyebrow">Compute &middot; Add/Sub Lane</span>
+    <h4>6.3.2 Add/Sub Mantissa and Exponent Calculation</h4>
+    </div>
+    <p><code>EXP_ADD_SUB_RAW</code> is simply the exponent of the larger-magnitude operand. <code>MANT_ADD_SUB_RAW</code> is computed by adding or subtracting the two mantissas once aligned: the non-shifted (larger) mantissa is zero-padded by 3 bits so its width matches the aligned mantissa concatenated with its GRS bits, and the two are then added or subtracted according to the effective operation.</p>
+
+    <h4>Effective operation selection</h4>
+    <p>Whether the hardware actually adds or subtracts depends on operand magnitude and sign, not just the ADD/SUB opcode directly. Since the sign of the result is already resolved in Sign Generation, this stage only needs to determine whether combining the two magnitudes requires an add or a subtract — and that depends on whether the operand signs match, not on the opcode alone. For example, ADD with operands of different signs is really a magnitude subtraction (5 + (−3) = 5 − 3), and SUB with operands of different signs is really a magnitude addition (5 − (−3) = 5 + 3).</p>
+
+    <table class="tbl">
+      <tr><th>Opcode</th><th>Operand signs</th><th>Effective operation</th></tr>
+      <tr><td class="m">ADD</td><td>Different</td><td>Subtract</td></tr>
+      <tr><td class="m">ADD</td><td>Same</td><td>Add</td></tr>
+      <tr><td class="m">SUB</td><td>Different</td><td>Add</td></tr>
+      <tr><td class="m">SUB</td><td>Same</td><td>Subtract</td></tr>
+    </table>
+
+    <div class="substage">
+    <span class="eyebrow">Compute &middot; Mul/Div Lane</span>
+    <h4>6.3.3 Dadda-Tree Multiplier</h4>
+    </div>
+    <p>Both multiplication and division require multiplying two 8-bit mantissas. A Dadda multiplier was chosen deliberately, since it makes the gate count of the multiplier predictable and well understood before synthesis, rather than leaving it entirely up to the synthesis tool — a meaningful concern given the tight tile-area budget discussed in §1.</p>
+    <p>Multiplying two 8-bit numbers produces 64 partial products: 8 rows of 8 bits, each row shifted one position further left than the last. Arranging these by column, rather than by row, shows the column heights growing toward the middle of the matrix and peaking at 8 partial products in the tallest column. Since every bit in a column ultimately needs to be summed together, the goal of the Dadda tree is to compress that matrix down to just two rows, which can then be added with a single final fast adder.</p>
+    <p>This compression is done using half adders (2:2 compressors) and full adders (3:2 compressors). A half adder takes two bits from a column and produces a sum bit in the same column and a carry bit in the next column; a full adder takes three bits from a column and produces a sum bit in the same column and a carry bit in the next column. Since a full adder is the most aggressive reduction available in a single stage, it forms the basis for how much each stage is allowed to reduce a column by.</p>
+    <p>Rather than compressing greedily, the Dadda method targets a specific maximum column height at each stage, working backward from the final target height of 2. Each stage's target height is 1.5× the next stage's (reflecting the 3:2 ratio of a full adder), producing the sequence 2, 3, 4, 6, 9, 13, 19, and so on. At each stage, every column is compressed down to at most the corresponding height before moving to the next stage, continuing until the full matrix has been reduced to two rows.</p>
+    <p>This staged, minimum-necessary reduction is the main reason Dadda was chosen over a Wallace tree. A Wallace tree does not follow a target-height schedule and instead reduces each column as much as possible at every stage; this greedy reduction generates more carries than are actually needed at each step, translating directly into extra full/half adders and extra gate area compared to Dadda's disciplined, schedule-driven approach.</p>
+
+    <h4>Structural generation</h4>
+    <p>Creating the Dadda multiplier by hand would take too long, and the intricate wiring made it extremely error-prone. A Python script was written to generate the Dadda tree module line by line — an elaboration script that runs once, at build time, and prints the finished structural Verilog rather than being synthesized itself. The generator's logic follows three steps:</p>
+    <ol>
+      <li><strong>Build the partial-product matrix.</strong> A list of 16 lists, one per column weight, is populated with every partial product <code>a[i] &amp; b[j]</code>, filed into the list matching its column weight, <code>i + j</code>. This reproduces the pyramid shape described above: column 0 holds 1 partial product, heights build toward the middle, then fall off gradually. Column index 15 exists purely to receive carries, since no direct partial product has a weight that high.</li>
+      <li><strong>Reduce each stage.</strong> Each stage targets a maximum column height, following the Dadda sequence 6, 4, 3, 2. For each column, if the column's bit count (including any carries deposited earlier in the same stage) exceeds the stage's target, the column is reduced by (total bits − target): a remaining reduction of exactly 1 uses a half adder, 2 or more uses a full adder, repeating until the reduction amount reaches 0. Each compression produces a sum bit that stays in the current column and a carry bit deposited into the next column; unconsumed bits carry forward unchanged.</li>
+      <li><strong>Chain the stages.</strong> The partial-product list used as input to one stage becomes the updated list used as input to the next, so each stage operates on the output of the one before it, until the matrix is fully reduced to two rows.</li>
+    </ol>
+
+    <div class="substage">
+    <span class="eyebrow">Compute &middot; Mul/Div Lane</span>
+    <h4>6.3.4 Reciprocal Lookup Table (Division)</h4>
+    </div>
+    <p>For division, the first Dadda tree input is mantissa A unchanged; the second input is the reciprocal of mantissa B, obtained from a lookup table rather than computed directly. The LUT takes a 7-bit index and produces an 8-bit output. Since the mantissa is always in the form <code>1.xxxxxxx</code>, its value is bounded to [1, 2), and its reciprocal is therefore bounded to (0.5, 1]. Unlike a normal operand mantissa, which carries an implicit leading 1, the reciprocal output carries an implicit leading 0: it represents a value of the form <code>0.xxxxxxxx</code>, with all 8 output bits explicit and directly encoding the fractional value, scaled by 256.</p>
+    <p>Because the output is only 8 bits wide, the single case that would mathematically require a full-scale value of 256 (index 0, whose true reciprocal is exactly 1.0) instead saturates to the maximum representable value, 255. As a result, the LUT's actual output range is bounded slightly inside the ideal range, approaching but never reaching either 0.5 or 1.0. This saturation behavior and its consequences for rounding accuracy are discussed further in §8.</p>
+
+    <div class="substage">
+    <span class="eyebrow">Compute &middot; Mul/Div Lane</span>
+    <h4>6.3.5 Mul/Div Exponent Calculation</h4>
+    </div>
+    <p><code>EXP_MUL_DIV_RAW</code> is computed from the two operand exponents, with the bias correction folded directly into the same calculation rather than handled as a separate step. For multiplication, the two biased exponents are added and the bias is then subtracted out, since summing two biased values otherwise carries two bias offsets. For division, the two biased exponents are subtracted and the bias is then added back, since a raw subtraction of two biased values cancels the bias entirely. The result is stored in a 9-bit container, one bit wider than a standard exponent field, so that overflow and underflow beyond the normal exponent range can be detected before the value is normalized and packed.</p>
+
+    <div class="stage-head">
+    <span class="eyebrow">Datapath Stage 4</span>
+    <h3 id="s6-4">6.4 Normalize &amp; Round</h3>
+    </div>
+    <p>The two results from the Compute lanes are muxed together into a single set of mantissa and exponent values, then carried through a shared normalize-then-round path regardless of which lane produced them. This is the second half of the area-saving structure introduced in §5: one normalizer and one rounder serve all four arithmetic operations.</p>
+
+    <div class="substage">
+    <span class="eyebrow">Normalize &amp; Round</span>
+    <h4>6.4.1 Normalization</h4>
+    </div>
+    <p>The goal of this stage is to bring the muxed Compute result into the canonical form <code>1.mantissa × 2^exponent</code>. At this point, the design isn't yet concerned with trimming back down to the final 7-bit mantissa / 8-bit exponent widths; it's purely about re-establishing correct leading-1 alignment before rounding and packing happen.</p>
+    <p>The normalizer handles three distinct cases on the 12-bit input mantissa, checked in priority order:</p>
+    <ul>
+      <li><strong>Zero input.</strong> If the input mantissa is exactly 0, the output mantissa and exponent are both forced to 0, and no underflow is flagged — an all-zero mantissa represents a true zero result, not an underflow condition.</li>
+      <li><strong>Compute-stage overflow (bit 11 set).</strong> If bit 11 of the input mantissa is set, the value is one bit wider than expected — the result of a carry-out from the addition in Compute. This is corrected by shifting right by 1 and incrementing the exponent by 1 to compensate. The bit shifted out isn't discarded outright; it's OR'd into the new LSB position so it still contributes to the Sticky calculation downstream, preserving rounding information rather than silently losing it.</li>
+      <li><strong>Leading-zero normalization (general case).</strong> If neither of the above applies, the normalizer performs leading-zero detection on the remaining 11 bits to determine how far left the value must be shifted so its most significant set bit lands in the implicit-1 position, continuing across all 11 bit positions.</li>
+    </ul>
+    <p>Once the shift amount from the general case is known:</p>
+    <ul>
+      <li><strong>Normal case:</strong> if the shift amount is less than the input exponent, the mantissa is shifted left by that amount and the same amount is subtracted from the exponent, preserving the value's magnitude while re-establishing normalized form. No underflow is flagged.</li>
+      <li><strong>Underflow case:</strong> if the shift amount would need to be greater than or equal to the input exponent, the true result cannot be represented as a normalized value with a valid (non-negative) exponent, so underflow is flagged and the exponent is forced to 0. If the input exponent was already 0, the mantissa is instead shifted right by 1 (producing a subnormal-style result); otherwise, it's shifted left by <code>exp_in − 1</code>, the maximum amount that can be absorbed before the exponent would go negative.</li>
+    </ul>
+    <p>In all three cases, the final mantissa output is taken from bits [10:3] of the shifted result, with bits 2, 1, and 0 becoming Guard, Round, and Sticky respectively, feeding the Rounder that follows.</p>
+
+    <div class="substage">
+    <span class="eyebrow">Normalize &amp; Round</span>
+    <h4>6.4.2 Rounding</h4>
+    </div>
+    <p>The rounder takes the normalized 8-bit mantissa, 9-bit exponent, and GRS bits from the normalizer, and produces the final 7-bit mantissa, 8-bit exponent, and an overflow flag.</p>
+
+    <h4>Rounding decision</h4>
+    <p>The rounding decision differs depending on whether the incoming result is subnormal (<code>exp_in == 0</code>) or normal. For a normal result, round-to-nearest-even is applied directly: round up if Guard is set and either Round or Sticky is also set (strictly past the halfway point), or, on an exact tie, round up only if the retained mantissa's LSB is 1, pushing the result to the even value. An exact tie with an already-even LSB rounds down, since it's already even.</p>
+    <p>For a subnormal result, the same tie-to-even behavior is preserved, but expressed differently: bit 7 of the incoming mantissa takes the role Guard plays in the normal case, and the OR of the remaining mantissa bits with G, R, and S takes the role of "is there any nonzero value below that." Because the subnormal path always forces its output mantissa to 0, there's no retained-LSB tie-break needed here — an exact tie simply rounds down to 0, which is already even.</p>
+
+    <h4>Rounding addition and final selection</h4>
+    <p>The rounding decision is applied by zero-extending the incoming 8-bit mantissa to 9 bits and adding the round-up bit; the extra bit exists to catch a carry-out, the case where rounding up pushes an all-1s mantissa one step further (<code>1.1111111</code> rounding up to <code>10.0000000</code>).</p>
+    <p>For a subnormal input, the output mantissa is unconditionally forced to 0; the output exponent becomes 1 if the rounding decision fired (the subnormal result rounded all the way up to the smallest normal value), or stays 0 otherwise. For a normal input, the carry-out bit from the rounding addition determines the outcome: if set, the mantissa output takes the upper 7 bits of the rounded result and the exponent increments by 1 to compensate; if not set, the mantissa output takes the lower 7 bits directly, dropping the implicit leading 1, and the exponent is unchanged.</p>
+
+    <h4>Overflow detection</h4>
+    <p>Overflow is flagged under two conditions: the exponent increment above pushing the value past the representable 8-bit range, or the resulting exponent landing exactly on the reserved all-1s pattern used for Inf/NaN encoding. Either condition sets <code>flag_overflow</code>; the final exponent output is the low 8 bits of the internal result regardless, since the overflow condition is captured separately by the flag rather than encoded into the exponent value.</p>
+
+    <div class="stage-head">
+    <span class="eyebrow">Datapath Stage 5</span>
+    <h3 id="s6-5">6.5 Final Mux — Result Selection and Special-Case Handling</h3>
+    </div>
+    <h4>Special-case detection</h4>
+    <p>Before the final result is selected, several supporting conditions are computed:</p>
+    <ul>
+      <li><code>is_arith</code> is true for ADD, SUB, MUL, and DIV — the four operations that can produce arithmetic exceptions. NEG, ABS, SLT, and NOP are excluded, since they're pure bit manipulations with no rounding or range concerns.</li>
+      <li><code>result_is_zero</code> is true for any arithmetic result whose rounded mantissa came back as exactly zero.</li>
+      <li><code>deep_underflow_mul</code> catches multiplication results whose combined exponent falls below the bias entirely, meaning the true result underflows past the representable subnormal range, not just into a subnormal encoding. Both operands must be nonzero for this to apply.</li>
+      <li><code>true_underflow</code> combines <code>deep_underflow_mul</code> with the normalizer's own <code>raw_underflow</code> flag, so underflow is recognized whether it comes from the multiply exponent path or the shared normalize/round path.</li>
+      <li><code>div_overflow_bug</code> and <code>div_underflow_bug</code> are division-specific edge-case catches identified during verification, where the exponent difference and mantissa comparison land on boundary conditions the general overflow/underflow logic doesn't otherwise correctly resolve. Each excludes cases where either operand is already zero or infinite, since those are handled by their own dedicated branches elsewhere.</li>
+      <li><code>will_round_up</code> recomputes the round-to-nearest-even decision (mirroring the Rounder) so boundary conditions can be checked here without an extra signal threaded in from that stage.</li>
+      <li><code>mul_boundary_rescue</code> catches a multiplication result sitting exactly on the underflow boundary with a maximal mantissa, where rounding would push it back up into a valid normal number. Without this check, such a result would be incorrectly flushed to zero by the underflow path below.</li>
+      <li><code>boundary_rescue</code> combines the multiply and divide boundary-rescue conditions into one signal.</li>
+    </ul>
+
+    <h4>Result selection</h4>
+    <p>The base result is selected by opcode: arithmetic operations take the Compute/Round/Normalize pipeline's output directly; NEG flips A's sign bit; ABS clears A's sign bit; SLT takes the dedicated comparison result; NOP and any unrecognized opcode leave the result at its default (zero) and deassert <code>accumulate_enable</code>. From there, a sequence of overrides is applied in priority order:</p>
+    <ol>
+      <li><strong>Overflow / divide-by-zero → infinity.</strong> If overflow was raised, or true divide-by-zero occurred, the result is forced to signed infinity.</li>
+      <li><strong>Underflow → zero.</strong> If <code>true_underflow</code> fired, the result is forced to signed zero.</li>
+      <li><strong>Zero mantissa → zero.</strong> Any arithmetic result whose rounded mantissa is zero is forced to a clean signed zero.</li>
+      <li><strong>Division involving infinity.</strong> A finite value divided by infinity forces zero; infinity divided by a finite value forces infinity, with sign resolved separately.</li>
+      <li><strong>Any arithmetic op involving infinity (MUL, ADD, SUB).</strong> If either operand is infinite, the result is forced to infinity.</li>
+      <li><strong>Multiplication by zero.</strong> If either operand is zero, the result is forced to zero.</li>
+      <li><strong>NaN.</strong> If <code>flag_NAN</code> is set, the result is forced to the canonical NaN encoding (<code>0x7FC0</code>), overriding any of the above.</li>
+      <li><strong>Boundary rescue.</strong> If a rescue condition fired, the result is forced to the smallest representable normal number, overriding the zero the underflow path would otherwise have produced.</li>
+    </ol>
+
+    <h4>Flag generation</h4>
+    <ul>
+      <li><code>flag_overflow</code> is asserted only for arithmetic ops, only when overflow or the division-specific edge case fired, excluding cases where the result is legitimately infinite because an operand already was infinite, where divide-by-zero applies instead, or where the operation is actually invalid (NaN).</li>
+      <li><code>flag_underflow</code> is asserted only for arithmetic ops, when <code>true_underflow</code> fired, excluding cases involving infinite or zero operands, invalid operations, and any case caught by <code>boundary_rescue</code>.</li>
+      <li><code>flag_NAN</code> is simply <code>raw_NAN</code>, gated to arithmetic ops.</li>
+    </ul>
+  </section>
+
+  <!-- ============ 7. DESIGN NOTES & VERIFICATION FINDINGS ============ -->
+  <section id="s7">
+    <div class="secnum">SECTION 07</div>
+    <h2>Design Notes &amp; Verification Findings</h2>
+    <p>This section highlights specific bugs and design decisions surfaced during development and verification, ahead of the full Verification section (§9). Each represents a case where an initial implementation was found to be incorrect, included here as a record of what was checked and why the current design behaves as it does.</p>
+
+    <div class="note fix">
+      <span class="tag">Bug Log — golden model NOP handling</span>
+      The Python/cocotb reference model's NOP handling initially applied its underflow flush-to-zero logic unconditionally whenever the accumulator's stored value happened to decode as subnormal, even though NOP is a pure passthrough with no arithmetic computed. This corrupted the expected result for any NOP following an accumulator value in the subnormal range, despite the hardware's correct, unmodified passthrough behavior. Fixed by gating the flush-to-zero logic behind the same <code>is_arithmetic</code> check already used elsewhere in the model.
+    </div>
+
+    <div class="note fix">
+      <span class="tag">Verification Finding — see §6.3.1</span>
+      The alignment shifter's flush threshold and padding width were caught and corrected during a cocotb regression against the Python golden model (§9.1); details are covered in §6.3.1 rather than repeated here.
+    </div>
+  </section>
+
+  <!-- ============ 8. LIMITATIONS ============ -->
+  <section id="s8">
+    <div class="secnum">SECTION 08</div>
+    <h2>Limitations</h2>
+
+    <h3>Division rounding is faithful, not correctly rounded</h3>
+    <p>IEEE-754-style correct rounding guarantees that a division result is the mathematically nearest representable value to the exact answer, in every case. This design instead guarantees <strong>faithful rounding</strong>: the result is always one of the two representable values immediately adjacent to the exact answer, but not necessarily the nearer of the two. This distinction exists because the reciprocal used for division comes from a direct lookup table (§6.3.4) with no iterative refinement or error-correction step — a LUT can only store a fixed approximation for each index, so there's no mechanism to detect or correct for cases where that approximation happens to round toward the wrong neighbor.</p>
+
+    <div class="kv">
+      <div><div class="lbl">Max observed error</div><div class="val">1 ULP <small>16,384-case mantissa sweep</small></div></div>
+      <div><div class="lbl">Exact match (RNE)</div><div class="val">73.6% <small>12,063 / 16,384</small></div></div>
+      <div><div class="lbl">1 ULP off, faithful</div><div class="val">26.4% <small>4,321 / 16,384</small></div></div>
+    </div>
+
+    <p>This bound was confirmed empirically via an exhaustive mantissa-space sweep against an fp32-based golden model: across all 16,384 mantissa combinations (7-bit mantissa fields for both operands, fixed exponent), the maximum observed error was exactly 1 ULP, with zero cases exceeding that bound.</p>
+
+    <div class="note open">
+      <span class="tag">Open Note — sweep coverage</span>
+      This sweep held the exponent field fixed for both operands, so it covers the full mantissa space but not exponent-driven edge cases (e.g., results landing near the underflow/overflow boundary). An extended sweep varying exponents as well would be needed to make an unqualified full-input-space claim.
+    </div>
+
+    <h3>Newton-Raphson and Goldschmidt refinement were considered and rejected</h3>
+    <p>Both are standard techniques for improving reciprocal/division accuracy beyond a raw seed estimate, and both would allow a smaller seed table (or none at all) in exchange for one or more iterative refinement passes through a multiplier. They were not used here because both are inherently iterative: each additional refinement pass requires another multiply-and-correct cycle, which conflicts directly with this design's single-cycle constraint. Fitting even one refinement pass into a single cycle would require chaining an additional full multiplier operation combinationally after the LUT lookup, adding significant depth to the critical path for a design already timing-constrained at a 35&nbsp;ns clock period. The LUT-only approach was chosen specifically to preserve single-cycle operation at the cost of the correctly-rounded guarantee.</p>
+
+    <h3>Reciprocal LUT saturation</h3>
+    <p>As noted in §6.3.4, the reciprocal LUT's 8-bit output width means the single index whose mathematically exact reciprocal is 1.0 instead saturates to 255/256. The LUT's actual output range is therefore bounded slightly inside the ideal (0.5, 1] range, approaching but never reaching either endpoint. This is a bounded, quantified rounding-adjacent effect rather than a functional bug, and is captured within the 1-ULP faithful-rounding bound above.</p>
+
+    <div class="note decision">
+      <span class="tag">Design Note — tradeoff was deliberate</span>
+      LUT-only reciprocal, faithful rather than correctly-rounded division, in exchange for single-cycle operation — this was a deliberate area/accuracy/timing decision, not an oversight. A smaller seed LUT combined with a single Newton-Raphson refinement step was evaluated as a possible future direction for improving accuracy, but was not pursued for this tapeout given the added combinational depth it would introduce.
+    </div>
+  </section>
+
+  <!-- ============ 9. VERIFICATION ============ -->
+  <section id="s9">
+    <div class="secnum">SECTION 09</div>
+    <h2>Verification</h2>
+    <p>The design is verified using two complementary cocotb-based strategies: a constrained-random regression for broad, weighted coverage across many transactions, and a deterministic exhaustive sweep for guaranteed full coverage of the mantissa space against a structured set of adversarial exponent/operand pairings. Both are checked against the same Python golden model. They are run separately rather than in the same pass, since the exhaustive sweep's runtime is significantly longer than the random regression's.</p>
+
+    <h3>9.1 Golden Model</h3>
+    <p>The reference model computes results using <code>ml_dtypes.bfloat16</code> arithmetic directly, then reclassifies the result's exponent and mantissa fields to derive the underflow, overflow, and NaN flags independently, mirroring the hardware's own flag-generation logic rather than trusting whatever exceptions Python/NumPy would raise. Two details are worth calling out:</p>
+    <ul>
+      <li>Flag-forcing logic (the NaN- and underflow-triggering branches) is gated behind an <code>is_arithmetic</code> check, so NEG/ABS/SLT/NOP passthrough or bit-manipulation results are never mutated by flush-to-zero or NaN-forcing logic meant for arithmetic ops only.</li>
+      <li>Accumulate mode is modeled explicitly: when <code>acc == 1</code>, the golden model substitutes <code>acc_reg_val</code> (the DUT's previous-cycle accumulator value, sampled by the testbench before the new cycle) in place of the driven <code>A</code> operand, matching the hardware's own accumulate-mode behavior.</li>
+    </ul>
+
+    <h3>9.2 Strategy 1 — Constrained-Random Regression</h3>
+    <p>Operand values are constrained-random via a <code>pyvsc</code> transaction class (<code>FPUTransaction</code>), with <code>A</code> and <code>B</code> each drawn from a weighted distribution rather than a uniform one, biasing coverage toward the input classes that actually exercise interesting logic:</p>
+
+    <table class="tbl">
+      <tr><th>Class</th><th>Weight</th></tr>
+      <tr><td>Zero (+0, −0)</td><td>10%</td></tr>
+      <tr><td>Infinity (+∞, −∞)</td><td>10%</td></tr>
+      <tr><td>NaN (any payload)</td><td>5%</td></tr>
+      <tr><td>Exactly 1.0</td><td>5%</td></tr>
+      <tr><td>Normal (uniform random)</td><td>70%</td></tr>
+    </table>
+
+    <p>Opcode and the accumulate-mode bit are randomized without additional weighting across the full <code>ALU_Ops</code> enum (ADD, SUB, MUL, DIV, NEG, ABS, SLT, NOP). Each run drives 10,000 randomized transactions, checking hardware result and all three status flags against the golden model every cycle.</p>
+
+    <h3>9.3 Strategy 2 — Exhaustive Mantissa Sweep</h3>
+    <p>The second strategy iterates deterministically over every exponent (1–254) and every mantissa (0–127) for operand A, pairing each with a structured set of B values generated by <code>get_adversarial_B()</code> rather than a random B. For a given A, the adversarial set includes: A itself (equal operands), A with sign flipped, A with exponent shifted by +1/−1 and +14/−14, the minimum and maximum positive/negative normal values, A with its mantissa inverted, set to all-1s, or set to all-0s, ±1.0, and one uniformly random normal value. This set is run against ADD, SUB, MUL, DIV, and SLT for every A, giving guaranteed coverage of every exponent/mantissa combination for A rather than relying on random sampling to eventually hit them.</p>
+    <p>Unlike the random regression, this sweep accumulates a running error count across all cases and asserts only once at the end, so a single run reports the total number of failing vectors out of the full test count rather than stopping at the first mismatch.</p>
+
+    <div class="note open">
+      <span class="tag">Coverage Note — strategies are complementary, not redundant</span>
+      <code>acc</code> is fixed to 0 throughout the exhaustive sweep, unlike the random regression where it's randomized per-transaction — accumulate-mode behavior is only exercised by Strategy 1. The exhaustive sweep also only covers ADD, SUB, MUL, DIV, and SLT; NEG, ABS, and NOP coverage relies on the random regression's full-enum randomization alone.
+    </div>
+
+    <h3>9.4 Checking</h3>
+    <p>Both strategies use the same pass/fail logic: hardware result and all three flags (<code>flag_underflow</code>, <code>flag_overflow</code>, <code>flag_NAN</code>) must match the golden model exactly, with one exception — division results are checked with a tolerance of ±1 ULP rather than requiring an exact match, consistent with the faithful-rounding behavior established in §8.</p>
+  </section>
+
+  <div class="footer">bfloat16 FPU — Compute Core Documentation · Tiny Tapeout · IHP SG13G2 130nm</div>
+
+</div>
+</body>
+</html>
